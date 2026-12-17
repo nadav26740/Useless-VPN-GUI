@@ -116,6 +116,8 @@ impl Client {
 
 /// Starts `pkexec vpn-client -c /etc/vpnclient/client.conf`. Returns at once; the password
 /// dialog and the start-up happen while the window shows "Connecting…".
+/// Must run inside the Tokio runtime (an async command or task), because it spawns a
+/// `tokio::process` child.
 ///
 /// # Arguments
 /// * `app` - The app, holding the [`Client`] state.

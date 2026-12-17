@@ -69,10 +69,10 @@ pub async fn status() -> Result<Status, VpnctlError> {
 ///
 /// # Errors
 /// [`VpnctlError::Refused`] when it already runs or pkexec can't be started.
-// Tauri hands command arguments over by value.
-#[allow(clippy::needless_pass_by_value)]
+// Must be async: Tauri runs sync commands on the GTK main thread, where there is no Tokio
+// runtime, and spawning the child there panics inside WebKit's callback and aborts the app.
 #[tauri::command]
-pub fn connect(app: AppHandle) -> Result<(), VpnctlError> {
+pub async fn connect(app: AppHandle) -> Result<(), VpnctlError> {
     crate::client::start(&app)
 }
 
