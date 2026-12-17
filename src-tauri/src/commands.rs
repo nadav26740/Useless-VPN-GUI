@@ -10,17 +10,14 @@ use tauri_plugin_dialog::DialogExt;
 use tokio::process::Command;
 use tokio::sync::Notify;
 
+use crate::client::Client;
 use crate::vpnctl::{self, Status, VpnctlError};
 
-const SYSTEMCTL: &str = "/usr/bin/systemctl";
-const PKEXEC: &str = "/usr/bin/pkexec";
-pub const UNIT: &str = "vpn-client.service";
-/// How long systemctl may take; polkit may show a password dialog first.
-const SYSTEMCTL_TIMEOUT: Duration = Duration::from_secs(120);
+pub const PKEXEC: &str = "/usr/bin/pkexec";
 /// How long the import may take, including the admin password dialog.
 const IMPORT_TIMEOUT: Duration = Duration::from_secs(300);
 /// pkexec's exit codes when the user dismissed the password dialog ([REQ-037]).
-const PKEXEC_CANCELLED: [i32; 2] = [126, 127];
+pub const PKEXEC_CANCELLED: [i32; 2] = [126, 127];
 /// A control line is at most 1024 bytes; this leaves room for `set <key> `.
 const MAX_VALUE_BYTES: usize = 900;
 
@@ -62,45 +59,50 @@ pub async fn status() -> Result<Status, VpnctlError> {
     vpnctl::parse_status(&vpnctl::run(&["status"]).await?)
 }
 
-/// Starts the client with `systemctl start` ([REQ-001]).
+/// Starts `vpn-client` as a child through pkexec ([REQ-001]).
 ///
 /// # Arguments
-/// * `refresh` - Wakes the status loop afterwards.
+/// * `app` - The app.
 ///
 /// # Returns
-/// Nothing once systemd started the unit.
+/// Nothing once the child is spawned; the window follows the start-up.
 ///
 /// # Errors
-/// [`VpnctlError::Refused`] with systemctl's message when systemd or polkit refuse.
+/// [`VpnctlError::Refused`] when it already runs or pkexec can't be started.
+// Tauri hands command arguments over by value.
+#[allow(clippy::needless_pass_by_value)]
 #[tauri::command]
-pub async fn connect(refresh: State<'_, Refresh>) -> Result<(), VpnctlError> {
-    let result = run_program(SYSTEMCTL, &["start", UNIT], SYSTEMCTL_TIMEOUT).await;
-    refresh.0.notify_one();
-    result.map(drop).map_err(VpnctlError::from)
+pub fn connect(app: AppHandle) -> Result<(), VpnctlError> {
+    crate::client::start(&app)
 }
 
-/// Stops the client with `vpnctl disconnect`, or `systemctl stop` when its socket is gone
-/// ([REQ-006], [REQ-007]).
+/// Stops the client ([REQ-006], [REQ-007]).
 ///
 /// # Arguments
-/// * `refresh` - Wakes the status loop afterwards.
+/// * `app` - The app.
 ///
 /// # Returns
-/// Nothing once the client or systemd accepted.
+/// Nothing once the client accepted.
 ///
 /// # Errors
-/// The vpnctl or systemctl failure.
+/// The vpnctl failure, or a refused or cancelled forced stop.
 #[tauri::command]
-pub async fn disconnect(refresh: State<'_, Refresh>) -> Result<(), VpnctlError> {
-    let result = match vpnctl::run(&["disconnect"]).await {
-        Err(VpnctlError::NotRunning) => run_program(SYSTEMCTL, &["stop", UNIT], SYSTEMCTL_TIMEOUT)
-            .await
-            .map(drop)
-            .map_err(VpnctlError::from),
-        other => other.map(drop),
-    };
-    refresh.0.notify_one();
-    result
+pub async fn disconnect(app: AppHandle) -> Result<(), VpnctlError> {
+    crate::client::stop(&app).await
+}
+
+/// Gives the client's output since the GUI started (the Log tab).
+///
+/// # Arguments
+/// * `client` - The child's state.
+///
+/// # Returns
+/// Up to 1000 lines, oldest first.
+// Tauri hands command arguments over by value.
+#[allow(clippy::needless_pass_by_value)]
+#[tauri::command]
+pub fn logs(client: State<'_, Client>) -> Vec<String> {
+    client.log()
 }
 
 /// Answers the unknown-server question ([REQ-018], [REQ-019]).
@@ -220,7 +222,7 @@ pub async fn import_bundle(path: String, force: bool) -> Result<String, VpnctlEr
 
 /// How a program other than vpnctl failed.
 #[derive(Debug)]
-enum ProgramError {
+pub enum ProgramError {
     /// It exited with this code and stderr text.
     Exit(i32, String),
     /// It couldn't start, was killed or timed out.
@@ -248,7 +250,7 @@ impl From<ProgramError> for VpnctlError {
 ///
 /// # Errors
 /// [`ProgramError::Exit`] with the code and the first stderr line, or [`ProgramError::Other`].
-async fn run_program(
+pub async fn run_program(
     program: &str,
     args: &[&str],
     timeout: Duration,

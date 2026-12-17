@@ -9,6 +9,7 @@ const COMMANDS: &[&str] = &[
     "answer_fingerprint",
     "get_setting",
     "set_setting",
+    "logs",
     "pick_bundle",
     "import_bundle",
 ];

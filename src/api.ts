@@ -24,10 +24,25 @@ export type VpnctlError =
   | { kind: "no_access" }
   | { kind: "broken"; message: string };
 
+export interface Exit {
+  /** null when killed by a signal. */
+  code: number | null;
+  /** The password dialog was dismissed, so the client never started. */
+  cancelled: boolean;
+  /** Why it stopped, from its last output lines. */
+  reason: string | null;
+}
+
 export interface Report {
   status: Status | null;
   error: VpnctlError | null;
-  unit_failed: boolean;
+  /** The vpn-client child this GUI started (src-tauri/src/client.rs). */
+  child: { running: boolean; last_exit: Exit | null };
+}
+
+export interface Reconnect {
+  delayMs: number;
+  reason: string;
 }
 
 export interface Fingerprint {
@@ -69,7 +84,40 @@ export function parseFingerprint(line: string): Fingerprint | null {
   return isQuestion && server && fingerprint ? { server, fingerprint } : null;
 }
 
+/**
+ * Goal: read a `reconnect <delay_ms> <reason>` line from `vpnctl watch`.
+ * Receives: line — one event line.
+ * Returns: the delay and reason, or null for any other line.
+ * Failure cases: none; malformed lines give null.
+ */
+export function parseReconnect(line: string): Reconnect | null {
+  const match = /^reconnect (\d+) (.+)$/.exec(line.trim());
+  return match?.[1] && match[2] ? { delayMs: Number(match[1]), reason: match[2] } : null;
+}
+
+/**
+ * Goal: say whether Disconnect is the right action (same rule as the backend's Report::is_up).
+ * Receives: report — the latest report.
+ * Returns: true when the client answers or this GUI's child runs.
+ * Failure cases: none.
+ */
+export function isUp(report: Report): boolean {
+  return !!report.status || report.child.running;
+}
+
+/**
+ * Goal: say whether the last run failed and nothing runs now (same rule as Report::failed).
+ * Receives: report — the latest report.
+ * Returns: true when the child exited with an error and no client answers.
+ * Failure cases: none.
+ */
+export function runFailed(report: Report): boolean {
+  const exit = report.child.last_exit;
+  return !isUp(report) && !!exit && !exit.cancelled && exit.code !== 0;
+}
+
 export const api = {
+  logs: () => invoke<string[]>("logs"),
   connect: () => invoke<void>("connect"),
   disconnect: () => invoke<void>("disconnect"),
   answerFingerprint: (accept: boolean) => invoke<void>("answer_fingerprint", { accept }),
@@ -97,4 +145,14 @@ export async function subscribe(
     stopReports();
     stopLines();
   };
+}
+
+/**
+ * Goal: follow the client's output lines as it prints them.
+ * Receives: onLine — called with each line.
+ * Returns: a function that stops the subscription.
+ * Failure cases: rejects if Tauri refuses the subscription.
+ */
+export function subscribeLog(onLine: (line: string) => void): Promise<UnlistenFn> {
+  return listen<string>("log_line", (event) => onLine(event.payload));
 }

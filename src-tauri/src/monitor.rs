@@ -6,12 +6,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::{watch, Notify};
 
-use crate::commands::UNIT;
+use crate::client::{ChildState, Client};
 use crate::tray;
 use crate::vpnctl::{self, Status, VpnctlError};
 
@@ -31,8 +31,31 @@ pub struct Report {
     pub status: Option<Status>,
     /// Why there is no status.
     pub error: Option<VpnctlError>,
-    /// The unit's last run ended in an error (`systemctl is-failed`).
-    pub unit_failed: bool,
+    /// The child this GUI started, and how its last run ended.
+    pub child: ChildState,
+}
+
+impl Report {
+    /// Says whether the client is up or starting: it answers, or this GUI's child runs.
+    ///
+    /// # Returns
+    /// `true` when Disconnect is the right action.
+    pub fn is_up(&self) -> bool {
+        self.status.is_some() || self.child.running
+    }
+
+    /// Says whether the last run failed and nothing runs now.
+    ///
+    /// # Returns
+    /// `true` when the child exited with an error and no client answers.
+    pub fn failed(&self) -> bool {
+        !self.is_up()
+            && self
+                .child
+                .last_exit
+                .as_ref()
+                .is_some_and(crate::client::Exit::failed)
+    }
 }
 
 /// Starts the status loop and the event loop.
@@ -54,7 +77,7 @@ pub fn start(app: &AppHandle, refresh: Arc<Notify>) {
 /// * `running` - Tells the event loop whether a client runs.
 async fn status_loop(app: AppHandle, refresh: Arc<Notify>, running: watch::Sender<bool>) {
     loop {
-        let report = read_report().await;
+        let report = read_report(app.state::<Client>().state()).await;
         running.send_replace(report.status.is_some());
         tray::show(&app, &report);
         if let Err(error) = app.emit(EVENT_STATUS, &report) {
@@ -67,11 +90,14 @@ async fn status_loop(app: AppHandle, refresh: Arc<Notify>, running: watch::Sende
     }
 }
 
-/// Reads the client's status, and whether its unit failed when it doesn't run.
+/// Reads the client's status.
+///
+/// # Arguments
+/// * `child` - The state of this GUI's child.
 ///
 /// # Returns
 /// The report.
-async fn read_report() -> Report {
+async fn read_report(child: ChildState) -> Report {
     let result = match vpnctl::run(&["status"]).await {
         Ok(stdout) => vpnctl::parse_status(&stdout),
         Err(error) => Err(error),
@@ -80,27 +106,14 @@ async fn read_report() -> Report {
         Ok(status) => Report {
             status: Some(status),
             error: None,
-            unit_failed: false,
+            child,
         },
         Err(error) => Report {
-            unit_failed: error == VpnctlError::NotRunning && unit_failed().await,
             status: None,
             error: Some(error),
+            child,
         },
     }
-}
-
-/// Asks systemd whether the client's last run failed.
-///
-/// # Returns
-/// `true` when `systemctl is-failed` says so; `false` on any problem.
-async fn unit_failed() -> bool {
-    Command::new("/usr/bin/systemctl")
-        .args(["is-failed", "--quiet", UNIT])
-        .stdin(Stdio::null())
-        .status()
-        .await
-        .is_ok_and(|status| status.success())
 }
 
 /// While a client runs, keeps one `vpnctl watch` child and sends each line to the window.

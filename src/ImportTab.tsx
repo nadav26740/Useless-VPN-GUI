@@ -37,19 +37,19 @@ export function ImportTab() {
   };
 
   return (
-    <section className="import">
-      <h1 className="title">Import a bundle</h1>
+    <section className="page">
+      <h1 className="heading">Import a bundle</h1>
       <p className="muted">Your server admin sends you a .bundle file. Importing it asks for the admin password.</p>
-      <button className="primary secondary" onClick={pick} disabled={busy}>Choose bundle file…</button>
+      <button className="button" onClick={pick} disabled={busy}>Choose bundle file…</button>
       {path && <p className="mono small">{path}</p>}
       {path && !needsForce && (
-        <button className="primary" onClick={() => runImport(false)} disabled={busy}>
+        <button className="button go" onClick={() => runImport(false)} disabled={busy}>
           {busy ? "Importing…" : "Import"}
         </button>
       )}
       {message && <p className={needsForce ? "problem" : "muted"} role="status">{message}</p>}
       {needsForce && (
-        <button className="primary danger" onClick={() => runImport(true)} disabled={busy}>
+        <button className="button danger" onClick={() => runImport(true)} disabled={busy}>
           Replace the existing setup
         </button>
       )}

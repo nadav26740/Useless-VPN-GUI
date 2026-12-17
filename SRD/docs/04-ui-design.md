@@ -5,7 +5,7 @@ Mockups: https://claude.ai/artifact/6sjSAB5pBFk1gLXv8oPiRs (artboards A1 and A2)
 ## 1. Window
 
 - Size 400 × 700, not resizable below that, may grow taller. Title `useless-vpn`. Native window frame.
-- Three tabs at the bottom: **Status**, **Settings**, **Import** (G23: the Events tab and the Failure screen were dropped; a failed run shows on the Status tab).
+- Four tabs at the bottom: **Status**, **Settings**, **Log**, **Import** (G15). The Log tab replaces Events and shows the client's own output. A failed run shows on the Status tab, in a red box under the button. The state text sits inside the circle.
 - The fingerprint screen and the failure screen replace the Status tab content while they apply. They aren't separate windows.
 
 ## 2. Status tab

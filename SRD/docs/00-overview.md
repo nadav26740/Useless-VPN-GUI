@@ -14,7 +14,7 @@ The GUI adds no VPN logic. Everything it does goes through two things that alrea
  │  (window, screens)                                            ├─ VpnctlRunner ──────┼──► vpnctl status|get|set|disconnect|fingerprint
  │                                                                ├─ EventWatcher ─────┼──► vpnctl watch   (one long-lived child)
  │  Tray icon + menu  ◄──────────────────────────────────────────┤                     │
- │                                                                ├─ systemctl ────────┼──► systemd start/stop vpn-client.service
+ │                                                                ├─ pkexec ───────────┼──► vpn-client (child of the GUI, output = Log tab)
  │                                                                └─ BundleImporter ───┼──► pkexec vpnctl import <bundle>
  └──────────────────────────────────────────────────────────────────────────────────────┘
                                                       vpnctl ──► /run/vpnclient/control.sock (0660, group vpnusers) ──► vpn-client (root)

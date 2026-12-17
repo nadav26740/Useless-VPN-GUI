@@ -7,7 +7,7 @@ useless-vpn-GUI/
   SRD/              requirements and design. Never code
   index.html        Vite entry
   src/              frontend: React 19 + TS, one file per screen (03 §2)
-  src-tauri/        the Tauri app: one crate, five files in src/ (03 §2)
+  src-tauri/        the Tauri app: one crate, six files in src/ (03 §2)
     capabilities/   what the window may call
     icons/          app icons, and tray/ with off, on, busy, alert
   packaging/        polkit rule, systemd drop-in, postinst (stage 5)
@@ -49,8 +49,8 @@ Not allowed: `tauri-plugin-shell`, `tauri-plugin-fs` and `tauri-plugin-http` in 
 
 | Level | What | How |
 |---|---|---|
-| Unit (Rust) | vpnctl exit codes, `status` and `get` parsing (`vpnctl.rs`) | `cargo test` |
-| Unit (frontend) | fingerprint line parsing, status wording, packet rates, error text | `vitest` |
+| Unit (Rust) | vpnctl exit codes, `status` and `get` parsing (`vpnctl.rs`); failure reason, exit kinds, log limit (`client.rs`) | `cargo test` |
+| Unit (frontend) | event line parsing, circle text for each state, failure advice, packet rates, fingerprint grouping | `vitest` |
 | Manual | Against the real core: connect, disconnect, fingerprint, settings, import, failed run, no access | Checklist in `TODO.md` stage 6 |
 
 ## 6. Build
@@ -70,7 +70,7 @@ The debug build cache is about 1.5 GB: dependencies are built without debug info
 
 The `.deb` installs, besides the app:
 - `/usr/share/polkit-1/rules.d/50-useless-vpn.rules` (CC2),
-- `/etc/systemd/system/vpn-client.service.d/gui.conf` with `RestartPreventExitStatus=1` (CC3),
+- `/usr/lib/tmpfiles.d/useless-vpn.conf` with `d /run/vpnclient 0755 root root` (CC6 workaround),
 - `postinst`: `groupadd --system vpnusers` if missing, `mkdir -p /etc/vpnclient` (CC4), and a note to add users with `usermod -aG vpnusers <user>` and log in again.
 
-It depends on the core package (vpnctl, vpn-client and the unit).
+It depends on the core package (vpnctl and vpn-client). Its `vpn-client.service` must stay disabled: the GUI runs the client itself, and two clients would fight over the socket and the tun device.

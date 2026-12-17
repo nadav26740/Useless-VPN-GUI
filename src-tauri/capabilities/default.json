@@ -12,6 +12,7 @@
     "allow-answer-fingerprint",
     "allow-get-setting",
     "allow-set-setting",
+    "allow-logs",
     "allow-pick-bundle",
     "allow-import-bundle"
   ]

@@ -1,6 +1,7 @@
 //! useless-vpn GUI: a small window and tray icon that control the VPN client through its CLI
 //! (`vpnctl`, `systemctl`, `pkexec`). See `SRD/docs/03-architecture.md`.
 
+mod client;
 mod commands;
 mod monitor;
 mod tray;
@@ -21,6 +22,7 @@ fn main() {
         .setup(|app| {
             let refresh = Arc::new(Notify::new());
             app.manage(commands::Refresh(Arc::clone(&refresh)));
+            app.manage(client::Client::default());
             tray::install(app.handle())?;
             monitor::start(app.handle(), refresh);
             Ok(())
@@ -40,6 +42,7 @@ fn main() {
             commands::answer_fingerprint,
             commands::get_setting,
             commands::set_setting,
+            commands::logs,
             commands::pick_bundle,
             commands::import_bundle,
         ])

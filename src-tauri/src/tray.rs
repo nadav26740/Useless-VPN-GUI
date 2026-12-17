@@ -7,11 +7,14 @@ use tauri::menu::{Menu, MenuEvent, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Manager, Wry};
 
-use crate::commands::Refresh;
+use crate::client::{self, Client};
 use crate::monitor::Report;
 use crate::vpnctl::VpnctlError;
 
 const MAIN_WINDOW: &str = "main";
+/// Quit waits up to 10 s for the client to exit after Disconnect.
+const QUIT_WAIT_STEPS: u32 = 50;
+const QUIT_WAIT_STEP: std::time::Duration = std::time::Duration::from_millis(200);
 const ICON_OFF: &[u8] = include_bytes!("../icons/tray/off.png");
 const ICON_ON: &[u8] = include_bytes!("../icons/tray/on.png");
 const ICON_BUSY: &[u8] = include_bytes!("../icons/tray/busy.png");
@@ -67,7 +70,7 @@ fn on_menu(app: &AppHandle, event: &MenuEvent, running: &Mutex<bool>) {
     match event.id().as_ref() {
         "open" => show_window(app),
         "toggle" => toggle_client(app, *running.lock().unwrap_or_else(PoisonError::into_inner)),
-        "quit" => app.exit(0),
+        "quit" => quit(app),
         _ => {}
     }
 }
@@ -80,16 +83,42 @@ fn on_menu(app: &AppHandle, event: &MenuEvent, running: &Mutex<bool>) {
 fn toggle_client(app: &AppHandle, running: bool) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let refresh = app.state::<Refresh>();
         let result = if running {
-            crate::commands::disconnect(refresh).await
+            client::stop(&app).await
         } else {
-            crate::commands::connect(refresh).await
+            client::start(&app)
         };
         if let Err(error) = result {
             eprintln!("tray: {error:?}");
             show_window(&app);
         }
+    });
+}
+
+/// Quits the GUI. A client started by this GUI is stopped first: its output goes to this
+/// process, so it must not outlive it (G17).
+///
+/// # Arguments
+/// * `app` - The app.
+fn quit(app: &AppHandle) {
+    if !app.state::<Client>().state().running {
+        app.exit(0);
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(error) = client::stop(&app).await {
+            eprintln!("can't stop the client before quitting: {error:?}");
+            show_window(&app);
+            return;
+        }
+        for _ in 0..QUIT_WAIT_STEPS {
+            if !app.state::<Client>().state().running {
+                break;
+            }
+            tokio::time::sleep(QUIT_WAIT_STEP).await;
+        }
+        app.exit(0);
     });
 }
 
@@ -107,11 +136,12 @@ pub fn show(app: &AppHandle, report: &Report) {
         Some("RUNNING") => (ICON_ON, "connected"),
         Some("RECONNECTING") => (ICON_BUSY, "reconnecting"),
         Some(_) => (ICON_BUSY, "connecting"),
-        None if needs_attention(report) => (ICON_ALERT, "needs your attention"),
+        None if needs_attention(report) => (ICON_ALERT, "failed"),
+        None if report.is_up() => (ICON_BUSY, "connecting"),
         None => (ICON_OFF, "not connected"),
     };
-    *parts.running.lock().unwrap_or_else(PoisonError::into_inner) = state.is_some();
-    let toggle_text = if state.is_some() {
+    *parts.running.lock().unwrap_or_else(PoisonError::into_inner) = report.is_up();
+    let toggle_text = if report.is_up() {
         "Disconnect"
     } else {
         "Connect"
@@ -137,7 +167,7 @@ pub fn show(app: &AppHandle, report: &Report) {
 /// # Returns
 /// `true` unless the client simply isn't running.
 fn needs_attention(report: &Report) -> bool {
-    report.unit_failed
+    report.failed()
         || report
             .error
             .as_ref()

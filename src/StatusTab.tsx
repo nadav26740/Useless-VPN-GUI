@@ -1,20 +1,41 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errorText, type Report, type Status } from "./api";
+import { api, errorText, isUp, runFailed, type Reconnect, type Report, type Status } from "./api";
+import { Icon, type IconName } from "./icons";
+import { QUICK_ROWS, SettingRow, useSettings } from "./SettingsTab";
+
+type Tone = "off" | "ok" | "busy" | "alert";
 
 interface Look {
-  tone: "off" | "ok" | "busy" | "alert";
+  tone: Tone;
+  /** Shown inside the circle. */
   title: string;
   line: string;
 }
 
+const TONE_ICON: Record<Tone, IconName> = { off: "shield", ok: "shieldCheck", busy: "retry", alert: "shieldAlert" };
+/** Packet-rate samples kept for the sparkline (one per status report, about a minute). */
+const HISTORY = 30;
+
+/** Advice for the failure messages the client prints (core `supervisor.cpp`, SRD 04 §5). */
+const HINTS: [RegExp, string][] = [
+  [/HOST KEY CHANGED/, "The server's key is different from the saved one. Ask your admin, then import a new bundle."],
+  [/AUTH_FAILED/, "The server refused this computer's key. Ask your admin for a new bundle."],
+  [/REVOKED/, "Your access was revoked. Ask your admin."],
+  [/fingerprint rejected/, "You rejected the server's fingerprint."],
+  [/client\.conf/, "Fix /etc/vpnclient/client.conf, or import a bundle."],
+  [/\/run\/vpnclient|control\.sock/, "The socket folder is missing. Run once: sudo mkdir -p /run/vpnclient"],
+  [/root|CAP_NET_ADMIN/, "The client must run as root."],
+];
+
 /**
  * Goal: pick the words and colour for the current report (SRD 04 §5).
  * Receives: report — the latest report, or null before the first one;
- *           runningSince — when RUNNING was first seen, in ms.
- * Returns: the tone, title and line to show.
+ *           runningSince — when RUNNING was first seen, in ms;
+ *           reconnect — the last `reconnect` event, if any.
+ * Returns: the tone, the circle text and the line under it.
  * Failure cases: none.
  */
-export function describe(report: Report | null, runningSince: number | null): Look {
+export function describe(report: Report | null, runningSince: number | null, reconnect: Reconnect | null = null): Look {
   if (!report) return { tone: "off", title: "Checking…", line: "" };
   const status = report.status;
   if (status?.state === "RUNNING") {
@@ -23,16 +44,27 @@ export function describe(report: Report | null, runningSince: number | null): Lo
     return { tone: "ok", title: "Connected", line: [via, since, status.tun_ip].filter(Boolean).join(" · ") };
   }
   if (status?.state === "RECONNECTING") {
-    return { tone: "busy", title: "Reconnecting", line: "The connection dropped. Trying again…" };
+    const next = reconnect ? `Next try in ${Math.ceil(reconnect.delayMs / 1000)} s · ${reconnect.reason}` : "The connection dropped.";
+    return { tone: "busy", title: "Reconnecting…", line: next };
   }
-  if (status) return { tone: "busy", title: "Connecting", line: status.state.toLowerCase().replace("_", " ") };
-  if (report.unit_failed) {
-    return { tone: "alert", title: "Stopped with an error", line: "See: journalctl -u vpn-client" };
-  }
+  if (status) return { tone: "busy", title: "Connecting…", line: status.state.toLowerCase().replace("_", " ") };
+  if (report.child.running) return { tone: "busy", title: "Connecting…", line: "Starting vpn-client" };
+  if (runFailed(report)) return { tone: "alert", title: "Failed", line: "The last run stopped with an error." };
   if (report.error && report.error.kind !== "not_running") {
-    return { tone: "alert", title: "Can't reach the client", line: errorText(report.error) };
+    return { tone: "alert", title: "Failed", line: errorText(report.error) };
   }
-  return { tone: "off", title: "Not connected", line: "Your traffic goes out directly." };
+  const cancelled = report.child.last_exit?.cancelled;
+  return { tone: "off", title: "Not connected", line: cancelled ? "Connect was cancelled." : "Your traffic goes out directly." };
+}
+
+/**
+ * Goal: advice for a failure message.
+ * Receives: reason — the client's last message, or null.
+ * Returns: one sentence of advice.
+ * Failure cases: none; unknown messages point to the log.
+ */
+export function hintFor(reason: string | null): string {
+  return HINTS.find(([pattern]) => reason && pattern.test(reason))?.[1] ?? "Open the log for the details.";
 }
 
 /**
@@ -64,61 +96,147 @@ export function rates(
 }
 
 /**
- * Goal: the Status tab (mockup A1): state, main button and the tunnel's numbers.
- * Receives: report — the latest report; runningSince — when RUNNING was first seen.
+ * Goal: the Status tab (mockup A1): server, state circle, main button, failure, traffic, switches.
+ * Receives: report — the latest report; runningSince — when RUNNING was first seen;
+ *           reconnect — the last reconnect event; onOpenLog — switches to the Log tab.
  * Returns: the tab.
  * Failure cases: a refused Connect or Disconnect is shown under the button.
  */
-export function StatusTab({ report, runningSince }: { report: Report | null; runningSince: number | null }) {
+export function StatusTab({ report, runningSince, reconnect, onOpenLog }: {
+  report: Report | null;
+  runningSince: number | null;
+  reconnect: Reconnect | null;
+  onOpenLog: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const lastSample = useRef<{ at: number; status: Status } | null>(null);
-  const look = describe(report, runningSince);
+  const look = describe(report, runningSince, reconnect);
   const status = report?.status ?? null;
-
-  const [perSecond, setPerSecond] = useState<[number, number] | null>(null);
-
-  useEffect(() => {
-    if (!status) {
-      lastSample.current = null;
-      setPerSecond(null);
-      return;
-    }
-    const sample = { at: Date.now(), status };
-    setPerSecond(rates(lastSample.current, sample));
-    lastSample.current = sample;
-  }, [status]);
+  const up = !!report && isUp(report);
+  const exit = report?.child.last_exit ?? null;
+  const failed = !!report && runFailed(report);
 
   const toggle = async () => {
     setBusy(true);
     setProblem("");
     try {
-      await (status ? api.disconnect() : api.connect());
+      await (up ? api.disconnect() : api.connect());
     } catch (error) {
-      setProblem(errorText(error));
+      const text = errorText(error);
+      if (text !== "cancelled") setProblem(text);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <section className="status">
-      <p className="muted">Server <span className="mono">{status?.server ?? "—"}</span></p>
-      <div className={`ring ${look.tone}`} aria-hidden="true" />
-      <h1 className={`title ${look.tone}`}>{look.title}</h1>
-      <p className="muted line">{look.line}</p>
-      <button className={status ? "primary secondary" : "primary"} onClick={toggle} disabled={busy || !report}>
-        {busy ? "Please wait…" : status ? "Disconnect" : "Connect"}
-      </button>
-      {problem && <p className="problem" role="alert">{problem}</p>}
-      {status && (
-        <dl className="card numbers">
-          <div><dt>Packets in / out</dt><dd>{perSecond ? `${perSecond[0]} / ${perSecond[1]} per s` : "…"}</dd></div>
-          <div><dt>IPv6</dt><dd className="mono">{status.tun_ip6 ?? "none"}</dd></div>
-          <div><dt>Dropped</dt><dd>{status.dropped}</dd></div>
-          <div><dt>Reconnects</dt><dd>{status.reconnects}</dd></div>
-        </dl>
+    <section className="page">
+      <div className="server-row">
+        <div className="field">
+          <span className="muted small">{status ? "Server" : "Profile"}</span>
+          <span className="mono">{status?.server ?? "/etc/vpnclient/client.conf"}</span>
+        </div>
+        <button className="icon-button" aria-label="Open the log" onClick={onOpenLog}><Icon name="log" size={20} /></button>
+      </div>
+
+      <div className="hero">
+        <div className={`ring ${look.tone}`} role="status">
+          <Icon name={TONE_ICON[look.tone]} size={40} />
+          <span className="ring-text">{look.title}</span>
+        </div>
+        <p className="muted line">{look.line}</p>
+        <button className={up ? "button" : "button go"} onClick={toggle} disabled={busy || !report}>
+          {busy ? "Please wait…" : up ? "Disconnect" : "Connect"}
+        </button>
+        {!up && <span className="muted small">Starts vpn-client; asks for the admin password</span>}
+        {problem && <p className="problem" role="alert">{problem}</p>}
+      </div>
+
+      {failed && exit && (
+        <div className="alert-box">
+          <strong>Last run stopped: {exit.reason ?? `exit code ${exit.code ?? "none (killed)"}`}</strong>
+          <span>{hintFor(exit.reason)}</span>
+          <button className="link" onClick={onOpenLog}>Open the log</button>
+        </div>
       )}
+
+      {status && <Traffic status={status} />}
+      {status && <QuickSwitches />}
     </section>
+  );
+}
+
+/**
+ * Goal: the traffic card: packets per second with a sparkline, IPv6, dropped and reconnects.
+ * Receives: status — the latest status; a new object per report.
+ * Returns: the card.
+ * Failure cases: none; the rate shows "…" until two reports arrived.
+ */
+function Traffic({ status }: { status: Status }) {
+  const last = useRef<{ at: number; status: Status } | null>(null);
+  const [history, setHistory] = useState<[number, number][]>([]);
+
+  useEffect(() => {
+    const sample = { at: Date.now(), status };
+    const rate = rates(last.current, sample);
+    last.current = sample;
+    if (rate) setHistory((old) => [...old.slice(1 - HISTORY), rate]);
+  }, [status]);
+
+  const current = history.at(-1);
+  return (
+    <div className="card">
+      <div className="card-head">
+        <span>Packets per second</span>
+        <span className="mono">{current ? `rx ${current[0]} · tx ${current[1]}` : "…"}</span>
+      </div>
+      <Sparkline history={history} />
+      <dl className="numbers">
+        <div><dt>IPv6</dt><dd className="mono">{status.tun_ip6 ?? "none"}</dd></div>
+        <div><dt>Dropped</dt><dd>{status.dropped}</dd></div>
+        <div><dt>Reconnects</dt><dd>{status.reconnects}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
+/**
+ * Goal: two lines (received, sent) of the recent packet rates.
+ * Receives: history — [rx, tx] samples, oldest first.
+ * Returns: an SVG, scaled to the highest value.
+ * Failure cases: none; fewer than two samples draw nothing.
+ */
+function Sparkline({ history }: { history: [number, number][] }) {
+  const width = 320;
+  const height = 44;
+  const top = Math.max(1, ...history.flat());
+  const points = (pick: 0 | 1) =>
+    history
+      .map((sample, i) => `${(i / Math.max(1, history.length - 1)) * width},${height - 2 - (sample[pick] / top) * (height - 4)}`)
+      .join(" ");
+  return (
+    <svg className="sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img"
+      aria-label="Packets per second over the last minute">
+      {history.length > 1 && <polyline className="rx" points={points(0)} />}
+      {history.length > 1 && <polyline className="tx" points={points(1)} />}
+    </svg>
+  );
+}
+
+/**
+ * Goal: the kill switch and UDP switches on the Status tab (mockup A1).
+ * Receives: nothing; shown only while the client answers.
+ * Returns: the two rows.
+ * Failure cases: a refused change shows the client's reason.
+ */
+function QuickSwitches() {
+  const { values, change, problem } = useSettings(QUICK_ROWS, true);
+  return (
+    <div>
+      {QUICK_ROWS.map((row) => (
+        <SettingRow key={row.key} row={row} value={values[row.key]} onChange={(value) => change(row.key, value)} />
+      ))}
+      {problem && <p className="problem" role="alert">{problem}</p>}
+    </div>
   );
 }

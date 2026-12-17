@@ -4,7 +4,7 @@ Instructions for Claude Code working in this repository.
 
 ## What this is
 
-The desktop GUI for the useless-vpn client (core repo: `~/infinity/gits/useless-vpn`). Tauri 2 with a Rust backend and a React 19 + TypeScript frontend. Client only; it controls the client through the CLI programs `vpnctl`, `systemctl` and `pkexec`, never through the control socket directly.
+The desktop GUI for the useless-vpn client (core repo: `~/infinity/gits/useless-vpn`). Tauri 2 with a Rust backend and a React 19 + TypeScript frontend. Client only; it controls the client through the CLI programs `vpnctl` and `pkexec` (it runs `vpn-client` itself as a child), never through the control socket directly.
 
 ## Source of truth, in this order
 
