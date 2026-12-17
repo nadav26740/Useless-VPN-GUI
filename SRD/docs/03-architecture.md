@@ -20,7 +20,7 @@ One crate (G21), kept small on purpose (G23).
 | File | Does |
 |---|---|
 | `src-tauri/src/vpnctl.rs` | Runs vpnctl (5 s timeout, 30 s for `set tunnel.udp_enabled`), maps exit codes to `VpnctlError`, parses `status` and `get` (§3). Unit tests |
-| `src-tauri/src/client.rs` | Starts `pkexec vpn-client`, keeps its output (1000 lines), records how it exited and why (the text after `stopped: `, or its last line). Unit tests |
+| `src-tauri/src/client.rs` | Starts `pkexec vpn-client`, keeps its output (1000 lines), records how it exited and why (the text after `stopped: `, or its last line). Finds any other running `vpn-client` in `/proc`, so Connect never starts a second one. Unit tests |
 | `src-tauri/src/conf.rs` | Reads the `[server]` section of `client.conf`; writes changed values through `pkexec tee` (G24). Unit tests |
 | `src-tauri/src/commands.rs` | The commands of §5. Each runs one CLI program, with arguments as a vector, never a shell. Checks setting keys against the lists of `04` §4 |
 | `src-tauri/src/monitor.rs` | Polls `vpnctl status` every 2 s or when woken, emits `status`; keeps one `vpnctl watch` child while the client runs and emits each line |
@@ -71,6 +71,7 @@ There is no GUI state machine (G23). The circle shows the latest report:
 | any other `status.state`, or no status while the GUI's child runs | Connecting… | busy |
 | no status, child exited with code ≠ 0 (not a dismissed password dialog) | Failed; a box gives the reason and advice, and links to the Log tab | alert |
 | no status, `no_access`, while the GUI's child runs | Connecting…, with the `chmod` hint until CC1 | busy |
+| no status, another `vpn-client` process runs | Connecting…, naming its process; Disconnect stops it | busy |
 | no status, `no_access` or `broken` | Failed, with the reason | alert |
 | no status, `not_running` | Not connected | off |
 
@@ -85,7 +86,7 @@ Only these are exposed (capability file, [NFR-009]). Errors are `{ kind: "refuse
 | `status` | – | `vpnctl status` | `Status` |
 | `connect` | `server` or `null` | `pkexec tee /etc/vpnclient/client.conf` when the server fields changed, then `pkexec vpn-client -c /etc/vpnclient/client.conf` (returns once spawned) | – |
 | `read_server` | – | reads `client.conf` | `{ ip, tcp_port, udp_port }` |
-| `disconnect` | – | `vpnctl disconnect`, or `pkexec kill -TERM <pid>` when the GUI's child runs but its socket isn't up | – |
+| `disconnect` | – | `vpnctl disconnect`, or `pkexec kill -TERM <pid>` when vpnctl can't reach the client (socket not up, or no access) and a `vpn-client` process runs | – |
 | `logs` | – | – | the child's output so far, oldest first |
 | `answer_fingerprint` | `accept` | `vpnctl fingerprint accept\|reject` | – |
 | `get_setting` | `key` | `vpnctl get <key>` | value |
@@ -95,6 +96,6 @@ Only these are exposed (capability file, [NFR-009]). Errors are `{ kind: "refuse
 
 | Event | Payload | When |
 |---|---|---|
-| `status` | `{ status, error, child: { running, last_exit: { code, cancelled, reason } } }` | Every poll |
+| `status` | `{ status, error, child: { running, last_exit: { code, cancelled, reason }, other_pid } }` | Every poll |
 | `vpn_event` | the line | Every `vpnctl watch` line |
 | `log_line` | the line | Every line the child prints |

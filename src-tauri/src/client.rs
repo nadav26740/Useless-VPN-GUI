@@ -17,6 +17,10 @@ use crate::vpnctl::{self, VpnctlError};
 
 const VPN_CLIENT: &str = "/usr/local/bin/vpn-client";
 const KILL: &str = "/usr/bin/kill";
+/// Where running processes are listed.
+const PROC: &str = "/proc";
+/// The client's process name, as `/proc/<pid>/comm` gives it.
+const CLIENT_COMM: &str = "vpn-client";
 /// Window event carrying one line the client printed.
 const EVENT_LOG: &str = "log_line";
 /// Lines kept for the Log tab.
@@ -58,6 +62,9 @@ pub struct ChildState {
     pub running: bool,
     /// How the last run ended, until the next start.
     pub last_exit: Option<Exit>,
+    /// A `vpn-client` this GUI didn't start (another window, a terminal, or a GUI that was
+    /// killed without Quit).
+    pub other_pid: Option<u32>,
 }
 
 /// The child's state and output. One per app, kept in Tauri's state.
@@ -92,6 +99,7 @@ impl Client {
         ChildState {
             running: inner.pid.is_some(),
             last_exit: inner.last_exit.clone(),
+            other_pid: find_client(PROC, inner.pid),
         }
     }
 
@@ -135,6 +143,11 @@ pub fn start(app: &AppHandle) -> Result<(), VpnctlError> {
             "the client is already running".to_owned(),
         ));
     }
+    if let Some(pid) = find_client(PROC, None) {
+        return Err(VpnctlError::Refused(format!(
+            "another vpn-client is already running (process {pid}); press Disconnect first"
+        )));
+    }
     let mut child = Command::new(PKEXEC)
         .args([VPN_CLIENT, "-c", CLIENT_CONF])
         .stdin(Stdio::null())
@@ -167,8 +180,9 @@ pub fn start(app: &AppHandle) -> Result<(), VpnctlError> {
     Ok(())
 }
 
-/// Stops the client: `vpnctl disconnect`, or `pkexec kill -TERM` when this GUI's child runs
-/// but its control socket isn't up ([REQ-006], [REQ-007]).
+/// Stops the client: `vpnctl disconnect`, or `pkexec kill -TERM` when vpnctl can't reach it
+/// (its socket isn't up yet, or the user has no access to it) ([REQ-006], [REQ-007]).
+/// The client handles SIGTERM like a disconnect: it restores routes, DNS and the firewall.
 ///
 /// # Arguments
 /// * `app` - The app.
@@ -180,11 +194,11 @@ pub fn start(app: &AppHandle) -> Result<(), VpnctlError> {
 /// The vpnctl failure, or [`VpnctlError::Refused`] when the forced stop fails or is cancelled.
 pub async fn stop(app: &AppHandle) -> Result<(), VpnctlError> {
     let result = match vpnctl::run(&["disconnect"]).await {
-        Err(VpnctlError::NotRunning) => {
-            let pid = app.state::<Client>().lock().pid;
-            match pid {
+        Err(error @ (VpnctlError::NotRunning | VpnctlError::NoAccess)) => {
+            let own = app.state::<Client>().lock().pid;
+            match own.or_else(|| find_client(PROC, None)) {
                 Some(pid) => force_stop(pid).await,
-                None => Err(VpnctlError::NotRunning),
+                None => Err(error),
             }
         }
         other => other.map(drop),
@@ -264,6 +278,26 @@ fn wake(app: &AppHandle) {
     app.state::<Refresh>().0.notify_one();
 }
 
+/// Finds a running `vpn-client` process.
+///
+/// # Arguments
+/// * `proc_dir` - The process list, `/proc` (a folder in tests).
+/// * `except` - A process ID to skip, such as this GUI's own child.
+///
+/// # Returns
+/// The lowest matching process ID, or `None` when there is none or `/proc` can't be read.
+fn find_client(proc_dir: &str, except: Option<u32>) -> Option<u32> {
+    std::fs::read_dir(proc_dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let pid = entry.file_name().to_str()?.parse::<u32>().ok()?;
+            let comm = std::fs::read_to_string(entry.path().join("comm")).ok()?;
+            (comm.trim() == CLIENT_COMM && Some(pid) != except).then_some(pid)
+        })
+        .min()
+}
+
 /// Appends to a bounded list, dropping the oldest entry when it is full.
 ///
 /// # Arguments
@@ -336,6 +370,24 @@ mod tests {
         assert!(exit(Some(1), false).failed());
         assert!(exit(None, false).failed());
         assert!(!exit(Some(126), true).failed());
+    }
+
+    #[test]
+    fn finds_a_client_process() {
+        let dir = std::env::temp_dir().join(format!("gui-proc-test-{}", std::process::id()));
+        for (pid, comm) in [
+            ("7", "bash\n"),
+            ("42", "vpn-client\n"),
+            ("self", "vpn-client\n"),
+        ] {
+            std::fs::create_dir_all(dir.join(pid)).ok();
+            std::fs::write(dir.join(pid).join("comm"), comm).ok();
+        }
+        let path = dir.to_string_lossy().into_owned();
+        assert_eq!(find_client(&path, None), Some(42));
+        assert_eq!(find_client(&path, Some(42)), None);
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(find_client(&path, None), None);
     }
 
     #[test]

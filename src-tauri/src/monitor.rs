@@ -36,12 +36,13 @@ pub struct Report {
 }
 
 impl Report {
-    /// Says whether the client is up or starting: it answers, or this GUI's child runs.
+    /// Says whether a client is up or starting: it answers, this GUI's child runs, or another
+    /// `vpn-client` process runs.
     ///
     /// # Returns
     /// `true` when Disconnect is the right action.
     pub fn is_up(&self) -> bool {
-        self.status.is_some() || self.child.running
+        self.status.is_some() || self.child.running || self.child.other_pid.is_some()
     }
 
     /// Says whether the last run failed and nothing runs now.

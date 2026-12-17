@@ -57,6 +57,10 @@ export function describe(report: Report | null, runningSince: number | null, rec
     return { tone: "busy", title: "Connecting…", line: NO_SOCKET_ACCESS };
   }
   if (report.child.running) return { tone: "busy", title: "Connecting…", line: "Starting vpn-client" };
+  if (report.child.other_pid !== null) {
+    const unreadable = report.error?.kind === "no_access" ? ` ${NO_SOCKET_ACCESS}` : "";
+    return { tone: "busy", title: "Connecting…", line: `vpn-client is running (process ${report.child.other_pid}), started outside this window.${unreadable}` };
+  }
   if (runFailed(report)) return { tone: "alert", title: "Failed", line: "The last run stopped with an error." };
   if (report.error && report.error.kind !== "not_running") {
     return { tone: "alert", title: "Failed", line: errorText(report.error) };

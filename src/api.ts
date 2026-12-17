@@ -37,7 +37,7 @@ export interface Report {
   status: Status | null;
   error: VpnctlError | null;
   /** The vpn-client child this GUI started (src-tauri/src/client.rs). */
-  child: { running: boolean; last_exit: Exit | null };
+  child: { running: boolean; last_exit: Exit | null; other_pid: number | null };
 }
 
 /** The `[server]` section of client.conf, as text so the fields can hold what the user types. */
@@ -105,11 +105,11 @@ export function parseReconnect(line: string): Reconnect | null {
 /**
  * Goal: say whether Disconnect is the right action (same rule as the backend's Report::is_up).
  * Receives: report — the latest report.
- * Returns: true when the client answers or this GUI's child runs.
+ * Returns: true when the client answers, this GUI's child runs, or another vpn-client runs.
  * Failure cases: none.
  */
 export function isUp(report: Report): boolean {
-  return !!report.status || report.child.running;
+  return !!report.status || report.child.running || report.child.other_pid !== null;
 }
 
 /**

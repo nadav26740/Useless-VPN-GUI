@@ -7,7 +7,7 @@ const running: Status = {
   state: "RUNNING", transport: "udp", tun_ip: "10.8.0.2/24", tun_ip6: null,
   server: "203.0.113.10", rx_packets: 100, tx_packets: 50, dropped: 0, reconnects: 0,
 };
-const idle = { running: false, last_exit: null };
+const idle = { running: false, last_exit: null, other_pid: null };
 const report = (r: Partial<Report>): Report => ({ status: null, error: { kind: "not_running" }, child: idle, ...r });
 
 group("event lines", () => {
@@ -29,19 +29,24 @@ group("circle text (SRD 04 §5)", () => {
     expect(describe(report({ status: running, error: null }), Date.now()).title).toBe("Connected");
     expect(describe(report({ status: { ...running, state: "RECONNECTING" }, error: null }), null,
       { delayMs: 8000, reason: "timeout" }).line).toBe("Next try in 8 s · timeout");
-    expect(describe(report({ child: { running: true, last_exit: null } }), null).title).toBe("Connecting…");
-    expect(describe(report({ child: { running: true, last_exit: null }, error: { kind: "no_access" } }), null).line)
+    expect(describe(report({ child: { running: true, last_exit: null, other_pid: null } }), null).title).toBe("Connecting…");
+    expect(describe(report({ child: { running: true, last_exit: null, other_pid: null }, error: { kind: "no_access" } }), null).line)
       .toContain("chmod 666 /run/vpnclient/control.sock");
     expect(describe(report({}), null).title).toBe("Not connected");
     expect(describe(report({ error: { kind: "no_access" } }), null).line).toContain("vpnusers");
   });
   it("shows a failed run, but not a cancelled password dialog", () => {
-    const failed = { running: false, last_exit: { code: 1, cancelled: false, reason: "AUTH_FAILED" } };
+    const failed = { running: false, last_exit: { code: 1, cancelled: false, reason: "AUTH_FAILED" }, other_pid: null };
     expect(describe(report({ child: failed }), null).title).toBe("Failed");
-    const cancelled = { running: false, last_exit: { code: 126, cancelled: true, reason: null } };
+    const cancelled = { running: false, last_exit: { code: 126, cancelled: true, reason: null }, other_pid: null };
     expect(describe(report({ child: cancelled }), null).line).toBe("Connect was cancelled.");
-    const clean = { running: false, last_exit: { code: 0, cancelled: false, reason: "user asked" } };
+    const clean = { running: false, last_exit: { code: 0, cancelled: false, reason: "user asked" }, other_pid: null };
     expect(describe(report({ child: clean }), null).title).toBe("Not connected");
+  });
+  it("shows a client started elsewhere as up", () => {
+    const other = report({ error: { kind: "no_access" }, child: { running: false, last_exit: null, other_pid: 212281 } });
+    expect(describe(other, null).line).toContain("process 212281");
+    expect(describe(other, null).line).toContain("chmod 666");
   });
   it("gives advice for known failures", () => {
     expect(hintFor("HOST KEY CHANGED: …")).toContain("import a new bundle");
