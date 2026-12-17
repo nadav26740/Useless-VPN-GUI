@@ -68,18 +68,25 @@ const DEBUG_ROW: Row = { key: "startup.debug", label: "Debug logging (-v)", cont
  * Goal: the Settings tab: the startup options (any time; used at the next Connect), then every
  * live setting of SRD 04 §4 while the client runs.
  * Receives: running — whether the client answers; live settings can be read only then;
- *           startup — the -v and -c options; onStartup — called with changed options.
+ *           startup — the -v and -c options; onStartup — called with changed options;
+ *           clientUp — a client runs (or is starting), so the config file is in use and read-only.
  * Returns: the tab.
  * Failure cases: shown as text above the live rows.
  */
-export function SettingsTab({ running, startup, onStartup }: {
+export function SettingsTab({ running, clientUp, startup, onStartup }: {
   running: boolean;
+  clientUp: boolean;
   startup: Startup;
   onStartup: (startup: Startup) => void;
 }) {
   const { values, change, problem } = useSettings(ROWS, running);
   const [config, setConfig] = useState(startup.config);
+  useEffect(() => {
+    if (clientUp) setConfig(startup.config);
+  }, [clientUp, startup.config]);
+
   const commitConfig = () => {
+    if (clientUp) return;
     const path = config.trim();
     if (path && path !== startup.config) onStartup({ ...startup, config: path });
   };
@@ -92,8 +99,10 @@ export function SettingsTab({ running, startup, onStartup }: {
         <SettingRow row={DEBUG_ROW} value={String(startup.debugLogging)}
           onChange={(value) => onStartup({ ...startup, debugLogging: value === "true" })} />
         <label className="path-field">
-          <span>Config file (-c)<span className="muted small"> · Enter or leave the field to use it</span></span>
-          <input className="mono" value={config} spellCheck={false} onChange={(e) => setConfig(e.target.value)}
+          <span>Config file (-c)<span className="muted small">
+            {clientUp ? " · In use; disconnect to change it" : " · Enter or leave the field to use it"}</span></span>
+          <input className="mono" value={config} spellCheck={false} readOnly={clientUp} aria-readonly={clientUp}
+            onChange={(e) => setConfig(e.target.value)}
             onBlur={commitConfig} onKeyDown={(e) => e.key === "Enter" && commitConfig()} />
         </label>
         <p className="muted small">{running ? "Used at the next Connect." : "Used when you press Connect."}</p>

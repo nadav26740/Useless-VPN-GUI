@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_CONFIG, parseFingerprint, parseReconnect, subscribe, type Fingerprint, type Reconnect, type Report, type Startup } from "./api";
+import { DEFAULT_CONFIG, isUp, parseFingerprint, parseReconnect, subscribe, type Fingerprint, type Reconnect, type Report, type Startup } from "./api";
 import { Icon, type IconName } from "./icons";
 import { StatusTab } from "./StatusTab";
 import { SettingsTab } from "./SettingsTab";
@@ -74,7 +74,7 @@ export function App() {
           <StatusTab report={report} runningSince={runningSince.current} reconnect={reconnect} startup={startup}
             onOpenLog={() => setTab("log")} />
         )}
-        {!question && tab === "settings" && <SettingsTab running={!!report?.status} startup={startup} onStartup={changeStartup} />}
+        {!question && tab === "settings" && <SettingsTab running={!!report?.status} clientUp={!!report && isUp(report)} startup={startup} onStartup={changeStartup} />}
         {!question && tab === "log" && <LogTab />}
         {!question && tab === "import" && <ImportTab />}
       </main>
