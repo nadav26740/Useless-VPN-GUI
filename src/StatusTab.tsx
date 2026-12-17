@@ -16,7 +16,7 @@ const TONE_ICON: Record<Tone, IconName> = { off: "shield", ok: "shieldCheck", bu
 /** Until core change CC1 the control socket is root-only, so vpnctl, and with it the fingerprint
  * question, can't reach the client. */
 const NO_SOCKET_ACCESS =
-  "Can't reach its control socket, so a question about the server's key can't show. For now run: sudo chmod 666 /run/vpnclient/control.sock";
+  "Can't reach its control socket, so a question about the server's key can't show. Set control_socket_group = vpnusers under [paths] in client.conf and join that group (needs the CC1 client), or for now run: sudo chmod 666 /run/vpnclient/control.sock";
 
 /** Packet-rate samples kept for the sparkline (one per status report, about a minute). */
 const HISTORY = 30;
@@ -28,7 +28,6 @@ const HINTS: [RegExp, string][] = [
   [/REVOKED/, "Your access was revoked. Ask your admin."],
   [/fingerprint rejected/, "You rejected the server's fingerprint."],
   [/client\.conf/, "Fix /etc/vpnclient/client.conf, or import a bundle."],
-  [/\/run\/vpnclient|control\.sock/, "The socket folder is missing. Run once: sudo mkdir -p /run/vpnclient"],
   [/root|CAP_NET_ADMIN/, "The client must run as root."],
 ];
 
@@ -110,12 +109,14 @@ export function rates(
 /**
  * Goal: the Status tab (mockup A1): server, state circle, main button, failure, traffic, switches.
  * Receives: report — the latest report; runningSince — when RUNNING was first seen;
- *           reconnect — the last reconnect event; onOpenLog — switches to the Log tab.
+ *           reconnect — the last reconnect event; debugLogging — start with -v;
+ *           onOpenLog — switches to the Log tab.
  * Returns: the tab.
  * Failure cases: a refused Connect or Disconnect is shown under the button.
  */
-export function StatusTab({ report, runningSince, reconnect, onOpenLog }: {
+export function StatusTab({ report, runningSince, reconnect, debugLogging, onOpenLog }: {
   report: Report | null;
+  debugLogging: boolean;
   runningSince: number | null;
   reconnect: Reconnect | null;
   onOpenLog: () => void;
@@ -148,7 +149,7 @@ export function StatusTab({ report, runningSince, reconnect, onOpenLog }: {
     try {
       if (up) await api.disconnect();
       else {
-        await api.connect(changed ? server : null);
+        await api.connect(changed ? server : null, debugLogging);
         if (changed) setSaved(server);
       }
     } catch (error) {

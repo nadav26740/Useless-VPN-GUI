@@ -9,6 +9,9 @@ import { FingerprintPrompt } from "./FingerprintPrompt";
 
 type Tab = "status" | "settings" | "log" | "import";
 
+/** Where the startup option is remembered between runs of the GUI. */
+const DEBUG_LOGGING_KEY = "useless-vpn.debug_logging";
+
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: "status", label: "Status", icon: "shield" },
   { id: "settings", label: "Settings", icon: "sliders" },
@@ -29,6 +32,12 @@ export function App() {
   const [question, setQuestion] = useState<Fingerprint | null>(null);
   const [reconnect, setReconnect] = useState<Reconnect | null>(null);
   const runningSince = useRef<number | null>(null);
+  const [debugLogging, setDebugLogging] = useState(() => localStorage.getItem(DEBUG_LOGGING_KEY) === "true");
+
+  const changeDebugLogging = (on: boolean) => {
+    localStorage.setItem(DEBUG_LOGGING_KEY, String(on));
+    setDebugLogging(on);
+  };
 
   useEffect(() => {
     const stop = subscribe(
@@ -57,10 +66,10 @@ export function App() {
       <main className="content">
         {question && <FingerprintPrompt question={question} onDone={() => setQuestion(null)} />}
         {!question && tab === "status" && (
-          <StatusTab report={report} runningSince={runningSince.current} reconnect={reconnect}
+          <StatusTab report={report} runningSince={runningSince.current} reconnect={reconnect} debugLogging={debugLogging}
             onOpenLog={() => setTab("log")} />
         )}
-        {!question && tab === "settings" && <SettingsTab running={!!report?.status} />}
+        {!question && tab === "settings" && <SettingsTab running={!!report?.status} debugLogging={debugLogging} onDebugLogging={changeDebugLogging} />}
         {!question && tab === "log" && <LogTab />}
         {!question && tab === "import" && <ImportTab />}
       </main>

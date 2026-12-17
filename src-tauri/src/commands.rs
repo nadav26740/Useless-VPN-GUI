@@ -5,7 +5,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tokio::process::Command;
 use tokio::sync::Notify;
@@ -66,6 +66,7 @@ pub async fn status() -> Result<Status, VpnctlError> {
 /// # Arguments
 /// * `app` - The app.
 /// * `server` - The server fields of the Status tab; `None` keeps the config file as it is.
+/// * `debug_logging` - Start with `-v` (the Settings tab's startup option).
 ///
 /// # Returns
 /// Nothing once the child is spawned; the window follows the start-up.
@@ -76,7 +77,12 @@ pub async fn status() -> Result<Status, VpnctlError> {
 // Must be async: Tauri runs sync commands on the GTK main thread, where there is no Tokio
 // runtime, and spawning the child there panics inside WebKit's callback and aborts the app.
 #[tauri::command]
-pub async fn connect(app: AppHandle, server: Option<Server>) -> Result<(), VpnctlError> {
+pub async fn connect(
+    app: AppHandle,
+    server: Option<Server>,
+    debug_logging: bool,
+) -> Result<(), VpnctlError> {
+    app.state::<Client>().set_debug_logging(debug_logging);
     if let Some(server) = server {
         server.check()?;
         conf::write_server(&server).await?;

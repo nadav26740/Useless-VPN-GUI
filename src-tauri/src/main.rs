@@ -1,5 +1,5 @@
 //! useless-vpn GUI: a small window and tray icon that control the VPN client through its CLI
-//! (`vpnctl`, `systemctl`, `pkexec`). See `SRD/docs/03-architecture.md`.
+//! (`vpnctl`, `pkexec`). See `SRD/docs/03-architecture.md`.
 
 mod client;
 mod commands;

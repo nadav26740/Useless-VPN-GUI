@@ -125,8 +125,12 @@ export function runFailed(report: Report): boolean {
 
 export const api = {
   logs: () => invoke<string[]>("logs"),
-  /** server: changed fields to write to client.conf first (one extra password prompt), or null. */
-  connect: (server: Server | null) => invoke<void>("connect", { server }),
+  /**
+   * server: changed fields to write to client.conf first (one extra password prompt), or null.
+   * debugLogging: start the client with -v.
+   */
+  connect: (server: Server | null, debugLogging: boolean) =>
+    invoke<void>("connect", { server, debugLogging }),
   readServer: () => invoke<Server>("read_server"),
   disconnect: () => invoke<void>("disconnect"),
   answerFingerprint: (accept: boolean) => invoke<void>("answer_fingerprint", { accept }),

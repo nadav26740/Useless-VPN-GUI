@@ -38,6 +38,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 .heading { margin: 0; font-family: "Space Grotesk", Inter, sans-serif; font-size: 22px; font-weight: 600; }
 .muted { color: var(--muted); }
+.subheading { margin: 8px 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .small { font-size: 12px; }
 .center { text-align: center; margin-top: 40px; }
 .mono { font-family: "JetBrains Mono", ui-monospace, monospace; word-break: break-all; }

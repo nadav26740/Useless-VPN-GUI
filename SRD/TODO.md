@@ -8,10 +8,10 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [x] 0e Cut down to a small GUI over the CLI (G23), 2026-12-17
 - [x] 0f Client runs as a child of the GUI through pkexec, no systemd (G12); Log tab; dark theme only (G18), 2026-12-17
 - [ ] 0c Owner reviews the SRD and closes A-001 to A-007 in `02-requirements.md` §6
-- [ ] 0d Owner approves CC2, CC4 and CC6 in the core repo (`05-core-changes.md`); CC1 approved 2026-12-17
+- [ ] 0d Owner approves CC2, CC4 and CC6 in the core repo (`05-core-changes.md`); CC1 approved and built 2026-12-17
 
 ## Stage 1: core changes (in `useless-vpn`)
-- [ ] 1 CC1 `paths.control_socket_group`, socket `0660 root:<group>`, docs and threat model
+- [x] 1 CC1 `paths.control_socket_group`, socket `0660 root:<group>`, docs and threat model (core branch `feat/control-socket-group`, 2026-12-17; merge pending)
 - [ ] 2 CC2 polkit rule for `pkexec vpn-client`, CC4 `vpnctl import` creates `--dir`, CC6 socket folder and `SIGPIPE`
 
 ## Stage 2: the app
@@ -19,6 +19,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [x] 4 `vpnctl.rs`: run, exit codes, `status` and `get` parsing, unit tests, 2026-12-17
 - [x] 5 `commands.rs`, `client.rs`: connect (child through pkexec), disconnect, logs, fingerprint, settings, bundle import, 2026-12-17
 - [x] 6 `monitor.rs` and `tray.rs`: status poll, watch child, tray icon and menu, hide on close, 2026-12-17
+- [x] 7c Startup options in Settings: `-v` switch, `-c` shown (G25), 2026-12-17
 - [x] 7b Server IP and port fields under Connect, written with `pkexec tee` (G24), 2026-12-17
 - [x] 7 Frontend as mockup A1: Status (text in the circle, failure box, traffic, quick switches), Settings, Log, Import, fingerprint question, 2026-12-17
 - [ ] 8 CI: build, test and clippy for `src-tauri` and the frontend

@@ -70,7 +70,6 @@ The debug build cache is about 1.5 GB: dependencies are built without debug info
 
 The `.deb` installs, besides the app:
 - `/usr/share/polkit-1/rules.d/50-useless-vpn.rules` (CC2),
-- `/usr/lib/tmpfiles.d/useless-vpn.conf` with `d /run/vpnclient 0755 root root` (CC6 workaround),
 - `postinst`: `groupadd --system vpnusers` if missing, `mkdir -p /etc/vpnclient` (CC4), and a note to add users with `usermod -aG vpnusers <user>` and log in again.
 
 It depends on the core package (vpnctl and vpn-client). Its `vpn-client.service` must stay disabled: the GUI runs the client itself, and two clients would fight over the socket and the tun device.

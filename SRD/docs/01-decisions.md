@@ -23,6 +23,7 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | G22 | Shared types | Hand-written TS types in `src/api.ts`, matching the Rust structs. `ts-rs` dropped (owner, 2026-12-17) |
 | G23 | Size | The GUI is a small window over CLI programs: `vpnctl` and `pkexec`. No GUI-side state machine, no D-Bus library, no systemd, no notifications. About 1500 lines of Rust and TypeScript in all (owner, 2026-12-17) |
 | G24 | Server fields | While not connected, the Status tab shows the server IP, TCP port and UDP port from `client.conf` under the Connect button. Changed values are checked (IPv4, ports 1–65535) and written with `pkexec tee /etc/vpnclient/client.conf` before the client starts, keeping every other line (owner, 2026-12-17) |
+| G25 | Startup options | The Settings tab shows the client's startup arguments before connecting: `-v` (debug logging) as a switch, remembered between runs, and `-c` fixed to `/etc/vpnclient/client.conf`. The useless-vpn client has no others (`vpn-client [-c <config>] [-v]`); the `/usr/local/sbin/vpn-client` on this machine is a different program (owner, 2026-12-17) |
 
 ## How the GUI talks to the client
 

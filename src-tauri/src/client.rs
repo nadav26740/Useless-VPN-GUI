@@ -17,6 +17,8 @@ use crate::vpnctl::{self, VpnctlError};
 
 const VPN_CLIENT: &str = "/usr/local/bin/vpn-client";
 const KILL: &str = "/usr/bin/kill";
+/// The client's startup option for debug logging.
+const DEBUG_FLAG: &str = "-v";
 /// Where running processes are listed.
 const PROC: &str = "/proc";
 /// The client's process name, as `/proc/<pid>/comm` gives it.
@@ -76,6 +78,8 @@ pub struct Client {
 #[derive(Default)]
 struct Inner {
     pid: Option<u32>,
+    /// Start with `-v` (debug logging). Kept so the tray's Connect uses the window's choice.
+    debug_logging: bool,
     last_exit: Option<Exit>,
     log: VecDeque<String>,
     run_lines: VecDeque<String>,
@@ -111,6 +115,15 @@ impl Client {
         self.lock().log.iter().cloned().collect()
     }
 
+    /// Chooses whether the next start passes `-v` (debug logging), the client's only startup
+    /// option besides `-c`.
+    ///
+    /// # Arguments
+    /// * `on` - `true` for debug logging.
+    pub fn set_debug_logging(&self, on: bool) {
+        self.lock().debug_logging = on;
+    }
+
     /// Keeps one output line, dropping the oldest past the limits.
     ///
     /// # Arguments
@@ -122,7 +135,7 @@ impl Client {
     }
 }
 
-/// Starts `pkexec vpn-client -c /etc/vpnclient/client.conf`. Returns at once; the password
+/// Starts `pkexec vpn-client -c /etc/vpnclient/client.conf [-v]`. Returns at once; the password
 /// dialog and the start-up happen while the window shows "Connecting…".
 /// Must run inside the Tokio runtime (an async command or task), because it spawns a
 /// `tokio::process` child.
@@ -148,8 +161,10 @@ pub fn start(app: &AppHandle) -> Result<(), VpnctlError> {
             "another vpn-client is already running (process {pid}); press Disconnect first"
         )));
     }
+    let debug_flag = inner.debug_logging.then_some(DEBUG_FLAG);
     let mut child = Command::new(PKEXEC)
         .args([VPN_CLIENT, "-c", CLIENT_CONF])
+        .args(debug_flag)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
