@@ -23,7 +23,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [ ] 8 `vpnctl::Runner` with timeouts, the fake vpnctl, integration tests
 - [ ] 9 `ServiceControl` over D-Bus: start, stop, properties, `PropertiesChanged`
 - [ ] 10 `EventWatcher` with backoff restart, `StatusPoller` with rates
-- [ ] 11 `state::Machine` and its transition tests (`03` §4)
+- [x] 11 `state::Machine` and its transition tests (`03` §4), with `failure` (client log line → kind), 24 tests
 - [ ] 12 `LastError` from the journal with the D-Bus fallback, failure mapping (`04` §5)
 - [ ] 13 `settings::Catalog` and checks (done: `settings.rs`, `conf.rs`), `BundleImporter` with pkexec (open)
 - [ ] 14 Tauri commands and events, hand-written TS types with shared JSON fixtures (G22)

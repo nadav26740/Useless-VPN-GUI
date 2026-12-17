@@ -98,6 +98,8 @@ Rules:
 - D-Bus wins over vpnctl about whether the client runs. vpnctl `NotRunning` while the unit is `active` means the socket isn't up yet (stay in `STARTING` for up to 10 s, then `FAILED` with "socket did not appear").
 - `FAILED` is kept until the next Connect, so the reason stays visible after the window was hidden.
 - A client started outside the GUI is picked up from `PropertiesChanged` ([NFR-014]).
+- After Connect, a stopped-unit report whose `StateChangeTimestamp` is older than the Connect is the previous run's state and is ignored. A newer one is a real failure and shows at once, not after the start timeout.
+- The machine keeps facts (unit, client status, pending question, failure) and derives the GUI state from them on every read, so no transition can leave a stale state behind (`gui-core/src/state.rs`).
 
 ## 5. Tauri commands and events (frontend ⇄ backend)
 

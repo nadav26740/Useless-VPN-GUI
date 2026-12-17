@@ -111,7 +111,7 @@ As a user connecting to a server for the first time without a bundle, I want to 
 2. The user compares the fingerprint with the admin's and selects "They match".
 3. The backend runs `vpnctl fingerprint accept` ([REQ-018]). The client continues to `RUNNING`.
 
-**Exception Path E1: user rejects.** The backend SHALL run `vpnctl fingerprint reject`. The client terminates, and the GUI shows `OFF` with the reason "server rejected". See [REQ-019].
+**Exception Path E1: user rejects.** The backend SHALL run `vpnctl fingerprint reject`. The client terminates with exit code 1, and the GUI shows `FAILED` with the reason "Server rejected" (`04` §5). See [REQ-019].
 **Exception Path E2: question gone.** vpnctl answers `no_pending_fingerprint` (the client stopped or another tool answered). The GUI SHALL close the fingerprint screen and refresh the status. See [REQ-020].
 
 | ID | Requirement | Traces to | Verification |
@@ -272,7 +272,7 @@ As a user, I want to see what the client did (state changes, transport switches,
 | ID | System | Direction | Protocol and format | Requirement |
 |---|---|---|---|---|
 | [INT-001] | `vpnctl` | Outbound | Child process, argv in, UTF-8 lines out, exit code 0/1/2 | The backend SHALL parse only the outputs listed in `03` §3 |
-| [INT-002] | systemd | Outbound | System D-Bus, `org.freedesktop.systemd1` Manager and Unit interfaces | The backend SHALL use `StartUnit`, `StopUnit`, and the `ActiveState`, `SubState`, `Result` and `ExecMainStatus` properties, and SHALL follow `PropertiesChanged` signals |
+| [INT-002] | systemd | Outbound | System D-Bus, `org.freedesktop.systemd1` Manager and Unit interfaces | The backend SHALL use `StartUnit`, `StopUnit`, and the `ActiveState`, `SubState`, `Result`, `ExecMainStatus` and `StateChangeTimestamp` properties, and SHALL follow `PropertiesChanged` signals |
 | [INT-003] | polkit | Outbound | `pkexec` for import; polkit rule for unit start and stop | The GUI SHALL ask for a password only for import |
 | [INT-004] | systemd journal | Inbound | `journalctl -u vpn-client -o json -n 50` | The backend SHALL read the last error line when it is allowed, and degrade as [REQ-024] when not |
 | [INT-005] | Desktop notifications | Outbound | `org.freedesktop.Notifications` | The GUI SHALL notify on a fingerprint question, a fatal stop and a lost connection (`RECONNECTING` for more than 10 s) |
