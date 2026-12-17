@@ -7,7 +7,7 @@ useless-vpn-GUI/
   SRD/              requirements and design. Never code
   index.html        Vite entry
   src/              frontend: React 19 + TS, one file per screen (03 §2)
-  src-tauri/        the Tauri app: one crate, six files in src/ (03 §2)
+  src-tauri/        the Tauri app: one crate, seven files in src/ (03 §2)
     capabilities/   what the window may call
     icons/          app icons, and tray/ with off, on, busy, alert
   packaging/        polkit rule, systemd drop-in, postinst (stage 5)

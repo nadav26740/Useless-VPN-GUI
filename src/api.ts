@@ -40,6 +40,13 @@ export interface Report {
   child: { running: boolean; last_exit: Exit | null };
 }
 
+/** The `[server]` section of client.conf, as text so the fields can hold what the user types. */
+export interface Server {
+  ip: string;
+  tcp_port: string;
+  udp_port: string;
+}
+
 export interface Reconnect {
   delayMs: number;
   reason: string;
@@ -118,7 +125,9 @@ export function runFailed(report: Report): boolean {
 
 export const api = {
   logs: () => invoke<string[]>("logs"),
-  connect: () => invoke<void>("connect"),
+  /** server: changed fields to write to client.conf first (one extra password prompt), or null. */
+  connect: (server: Server | null) => invoke<void>("connect", { server }),
+  readServer: () => invoke<Server>("read_server"),
   disconnect: () => invoke<void>("disconnect"),
   answerFingerprint: (accept: boolean) => invoke<void>("answer_fingerprint", { accept }),
   getSetting: (key: string) => invoke<string>("get_setting", { key }),

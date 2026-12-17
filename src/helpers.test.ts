@@ -30,6 +30,8 @@ group("circle text (SRD 04 §5)", () => {
     expect(describe(report({ status: { ...running, state: "RECONNECTING" }, error: null }), null,
       { delayMs: 8000, reason: "timeout" }).line).toBe("Next try in 8 s · timeout");
     expect(describe(report({ child: { running: true, last_exit: null } }), null).title).toBe("Connecting…");
+    expect(describe(report({ child: { running: true, last_exit: null }, error: { kind: "no_access" } }), null).line)
+      .toContain("chmod 666 /run/vpnclient/control.sock");
     expect(describe(report({}), null).title).toBe("Not connected");
     expect(describe(report({ error: { kind: "no_access" } }), null).line).toContain("vpnusers");
   });

@@ -10,6 +10,7 @@ const COMMANDS: &[&str] = &[
     "get_setting",
     "set_setting",
     "logs",
+    "read_server",
     "pick_bundle",
     "import_bundle",
 ];

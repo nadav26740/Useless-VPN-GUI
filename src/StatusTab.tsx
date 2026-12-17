@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errorText, isUp, runFailed, type Reconnect, type Report, type Status } from "./api";
+import { api, errorText, isUp, runFailed, type Reconnect, type Report, type Server, type Status } from "./api";
 import { Icon, type IconName } from "./icons";
 import { QUICK_ROWS, SettingRow, useSettings } from "./SettingsTab";
 
@@ -13,6 +13,11 @@ interface Look {
 }
 
 const TONE_ICON: Record<Tone, IconName> = { off: "shield", ok: "shieldCheck", busy: "retry", alert: "shieldAlert" };
+/** Until core change CC1 the control socket is root-only, so vpnctl, and with it the fingerprint
+ * question, can't reach the client. */
+const NO_SOCKET_ACCESS =
+  "Can't reach its control socket, so a question about the server's key can't show. For now run: sudo chmod 666 /run/vpnclient/control.sock";
+
 /** Packet-rate samples kept for the sparkline (one per status report, about a minute). */
 const HISTORY = 30;
 
@@ -48,6 +53,9 @@ export function describe(report: Report | null, runningSince: number | null, rec
     return { tone: "busy", title: "Reconnecting…", line: next };
   }
   if (status) return { tone: "busy", title: "Connecting…", line: status.state.toLowerCase().replace("_", " ") };
+  if (report.child.running && report.error?.kind === "no_access") {
+    return { tone: "busy", title: "Connecting…", line: NO_SOCKET_ACCESS };
+  }
   if (report.child.running) return { tone: "busy", title: "Connecting…", line: "Starting vpn-client" };
   if (runFailed(report)) return { tone: "alert", title: "Failed", line: "The last run stopped with an error." };
   if (report.error && report.error.kind !== "not_running") {
@@ -115,12 +123,30 @@ export function StatusTab({ report, runningSince, reconnect, onOpenLog }: {
   const up = !!report && isUp(report);
   const exit = report?.child.last_exit ?? null;
   const failed = !!report && runFailed(report);
+  const [saved, setSaved] = useState<Server | null>(null);
+  const [server, setServer] = useState<Server | null>(null);
+
+  useEffect(() => {
+    if (up) return;
+    api.readServer()
+      .then((read) => {
+        setSaved(read);
+        setServer((typed) => typed ?? read);
+      })
+      .catch((error) => setProblem(errorText(error)));
+  }, [up]);
+
+  const changed = !!server && !!saved && JSON.stringify(server) !== JSON.stringify(saved);
 
   const toggle = async () => {
     setBusy(true);
     setProblem("");
     try {
-      await (up ? api.disconnect() : api.connect());
+      if (up) await api.disconnect();
+      else {
+        await api.connect(changed ? server : null);
+        if (changed) setSaved(server);
+      }
     } catch (error) {
       const text = errorText(error);
       if (text !== "cancelled") setProblem(text);
@@ -148,9 +174,15 @@ export function StatusTab({ report, runningSince, reconnect, onOpenLog }: {
         <button className={up ? "button" : "button go"} onClick={toggle} disabled={busy || !report}>
           {busy ? "Please wait…" : up ? "Disconnect" : "Connect"}
         </button>
-        {!up && <span className="muted small">Starts vpn-client; asks for the admin password</span>}
+        {!up && (
+          <span className="muted small">
+            Starts vpn-client; asks for the admin password{changed ? " (twice: first to save the server)" : ""}
+          </span>
+        )}
         {problem && <p className="problem" role="alert">{problem}</p>}
       </div>
+
+      {!up && server && <ServerFields server={server} onChange={setServer} />}
 
       {failed && exit && (
         <div className="alert-box">
@@ -237,6 +269,29 @@ function QuickSwitches() {
         <SettingRow key={row.key} row={row} value={values[row.key]} onChange={(value) => change(row.key, value)} />
       ))}
       {problem && <p className="problem" role="alert">{problem}</p>}
+    </div>
+  );
+}
+
+/**
+ * Goal: the server address fields shown before Connect (owner, 2026-12-17).
+ * Receives: server — the values as typed; onChange — called with the new values on each key.
+ * Returns: a card with the IP, TCP port and UDP port fields.
+ * Failure cases: none here; the backend checks the values on Connect.
+ */
+function ServerFields({ server, onChange }: { server: Server; onChange: (server: Server) => void }) {
+  const field = (key: keyof Server, label: string, wide = false) => (
+    <label className={wide ? "server-field wide" : "server-field"}>
+      <span className="muted small">{label}</span>
+      <input className="mono" value={server[key]} inputMode={wide ? "decimal" : "numeric"} spellCheck={false}
+        onChange={(e) => onChange({ ...server, [key]: e.target.value })} />
+    </label>
+  );
+  return (
+    <div className="server-fields">
+      {field("ip", "Server IP", true)}
+      {field("tcp_port", "TCP port")}
+      {field("udp_port", "UDP port")}
     </div>
   );
 }

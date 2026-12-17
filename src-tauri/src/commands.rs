@@ -11,6 +11,7 @@ use tokio::process::Command;
 use tokio::sync::Notify;
 
 use crate::client::Client;
+use crate::conf::{self, Server};
 use crate::vpnctl::{self, Status, VpnctlError};
 
 pub const PKEXEC: &str = "/usr/bin/pkexec";
@@ -59,21 +60,40 @@ pub async fn status() -> Result<Status, VpnctlError> {
     vpnctl::parse_status(&vpnctl::run(&["status"]).await?)
 }
 
-/// Starts `vpn-client` as a child through pkexec ([REQ-001]).
+/// Writes a changed server address, then starts `vpn-client` as a child through pkexec
+/// ([REQ-001]).
 ///
 /// # Arguments
 /// * `app` - The app.
+/// * `server` - The server fields of the Status tab; `None` keeps the config file as it is.
 ///
 /// # Returns
 /// Nothing once the child is spawned; the window follows the start-up.
 ///
 /// # Errors
-/// [`VpnctlError::Refused`] when it already runs or pkexec can't be started.
+/// [`VpnctlError::Refused`] for a bad field, a failed or cancelled write (`cancelled`), when the
+/// client already runs, or when pkexec can't be started.
 // Must be async: Tauri runs sync commands on the GTK main thread, where there is no Tokio
 // runtime, and spawning the child there panics inside WebKit's callback and aborts the app.
 #[tauri::command]
-pub async fn connect(app: AppHandle) -> Result<(), VpnctlError> {
+pub async fn connect(app: AppHandle, server: Option<Server>) -> Result<(), VpnctlError> {
+    if let Some(server) = server {
+        server.check()?;
+        conf::write_server(&server).await?;
+    }
     crate::client::start(&app)
+}
+
+/// Reads the server address from the config file, for the Status tab.
+///
+/// # Returns
+/// The IP and ports; empty fields for missing keys.
+///
+/// # Errors
+/// [`VpnctlError::Refused`] when the file can't be read.
+#[tauri::command]
+pub async fn read_server() -> Result<Server, VpnctlError> {
+    conf::read_server().await
 }
 
 /// Stops the client ([REQ-006], [REQ-007]).

@@ -19,9 +19,10 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | G6 | Frontend state | Plain `useState` in `App.tsx`, passed down by props. No reducer, context or state library (G23) |
 | G7 | Styling | One plain CSS file with custom properties (the tokens in `04` §6). No CSS framework |
 | G20 | Dependencies | As few as possible, and only popular, well-maintained ones. The owner decides on any less-known one before it is added (2026-12-17). npm, not pnpm |
-| G21 | Crate layout | One crate, `src-tauri`, six small files (G23). Replaces the two-crate workspace (owner, 2026-12-17) |
+| G21 | Crate layout | One crate, `src-tauri`, seven small files (G23). Replaces the two-crate workspace (owner, 2026-12-17) |
 | G22 | Shared types | Hand-written TS types in `src/api.ts`, matching the Rust structs. `ts-rs` dropped (owner, 2026-12-17) |
 | G23 | Size | The GUI is a small window over CLI programs: `vpnctl` and `pkexec`. No GUI-side state machine, no D-Bus library, no systemd, no notifications. About 1500 lines of Rust and TypeScript in all (owner, 2026-12-17) |
+| G24 | Server fields | While not connected, the Status tab shows the server IP, TCP port and UDP port from `client.conf` under the Connect button. Changed values are checked (IPv4, ports 1–65535) and written with `pkexec tee /etc/vpnclient/client.conf` before the client starts, keeping every other line (owner, 2026-12-17) |
 
 ## How the GUI talks to the client
 

@@ -3,6 +3,7 @@
 
 mod client;
 mod commands;
+mod conf;
 mod monitor;
 mod tray;
 mod vpnctl;
@@ -43,6 +44,7 @@ fn main() {
             commands::get_setting,
             commands::set_setting,
             commands::logs,
+            commands::read_server,
             commands::pick_bundle,
             commands::import_bundle,
         ])

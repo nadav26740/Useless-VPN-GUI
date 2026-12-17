@@ -12,10 +12,10 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Command;
 
 use crate::commands::{run_program, Refresh, PKEXEC, PKEXEC_CANCELLED};
+use crate::conf::CLIENT_CONF;
 use crate::vpnctl::{self, VpnctlError};
 
 const VPN_CLIENT: &str = "/usr/local/bin/vpn-client";
-const CLIENT_CONF: &str = "/etc/vpnclient/client.conf";
 const KILL: &str = "/usr/bin/kill";
 /// Window event carrying one line the client printed.
 const EVENT_LOG: &str = "log_line";
