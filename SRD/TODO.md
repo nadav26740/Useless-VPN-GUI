@@ -11,7 +11,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 ## Stage 1: core changes (in `useless-vpn`)
 - [ ] 1 CC1 `paths.control_socket_group`, socket `0660 root:<group>`, docs and threat model
 - [ ] 2 CC2 polkit rule, CC3 `RestartPreventExitStatus=1`, CC4 `vpnctl import` creates `--dir`
-- [ ] 3 Record real vpnctl outputs for every row of `03` §3 into `src-tauri/tests/fake/recordings/`
+- [ ] 3 Record real vpnctl outputs for every row of `03` §3 into `crates/gui-core/tests/fake/recordings/`
 
 ## Stage 2: skeleton
 - [ ] 4 Tauri 2 + React 19 + Vite + TS project, lint, format, CI (build, test, clippy)
@@ -26,7 +26,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [ ] 11 `state::Machine` and its transition tests (`03` §4)
 - [ ] 12 `LastError` from the journal with the D-Bus fallback, failure mapping (`04` §5)
 - [ ] 13 `settings::Catalog` and checks, `BundleImporter` with pkexec
-- [ ] 14 Tauri commands and events, `ts-rs` bindings
+- [ ] 14 Tauri commands and events, hand-written TS types with shared JSON fixtures (G22)
 
 ## Stage 4: frontend
 - [ ] 15 App shell, reducer, tabs, `api/` wrappers

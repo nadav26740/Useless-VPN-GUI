@@ -15,7 +15,7 @@ The backend is the single source of truth for the GUI state. The frontend only r
 
 ## 2. Backend modules
 
-Rust crate `src-tauri`, one module per job (SOLID: each one has one reason to change, and the others see only its trait).
+A Cargo workspace with two crates (G21), one module per job (SOLID: each one has one reason to change, and the others see only its trait). `crates/gui-core` holds `vpnctl`, `settings`, `state` and the shared types, with no Tauri dependency. `src-tauri` holds the rest and the real trait implementations.
 
 | Module | Trait | Does |
 |---|---|---|
@@ -130,4 +130,4 @@ Only these are exposed (Tauri capability file, [NFR-009]).
 
 `GuiSnapshot` = `{ gui_state, client: ClientStatus | null, rates: { rx_pps, tx_pps } | null, running_since: string | null, failure: { title, detail, hint } | null, config_present: bool }`.
 
-All types are defined once in Rust with `serde` and exported to TypeScript with `ts-rs`, so the two halves can't drift.
+The types are defined in Rust with `serde` (`gui-core/src/types.rs`) and written by hand in TypeScript (`src/api/types.ts`). Shared JSON fixtures keep the two halves from drifting (G22, `06` §5).

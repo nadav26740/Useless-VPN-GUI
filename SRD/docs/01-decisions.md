@@ -18,6 +18,9 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | G5 | Frontend | React 19 with TypeScript, built with Vite. Chosen over Svelte and vanilla TS: inside Tauri the runtime cost difference is negligible (~60 KB gzipped vs ~3–10 KB, loaded from disk, next to a ~100 MB webview), so familiarity won |
 | G6 | Frontend state | React context with `useReducer`. No extra state library: the state is one status record, one settings record and an event list |
 | G7 | Styling | Plain CSS with custom properties (the tokens in `04` §6), one CSS module per component. No CSS framework |
+| G20 | Dependencies | As few as possible, and only popular, well-maintained ones. The owner decides on any less-known one before it is added (2026-12-17). npm, not pnpm |
+| G21 | Crate layout | Cargo workspace: `crates/gui-core` (logic, no Tauri, tests without WebKit) and `src-tauri` (the app) |
+| G22 | Shared types | Hand-written TS types, checked against Rust by shared JSON fixtures. `ts-rs` dropped (owner, 2026-12-17) |
 
 ## How the GUI talks to the client
 
