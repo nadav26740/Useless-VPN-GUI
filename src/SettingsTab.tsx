@@ -63,13 +63,14 @@ export function useSettings(rows: Row[], running: boolean) {
 
 /** The client's startup arguments: `vpn-client [-c <config>] [-v]` (G25). */
 const DEBUG_ROW: Row = { key: "startup.debug", label: "Debug logging (-v)", control: "switch", hint: "More detail in the Log tab" };
+const DEBUG_ROW_LOCKED: Row = { ...DEBUG_ROW, hint: "In use; disconnect to change it" };
 
 /**
  * Goal: the Settings tab: the startup options (any time; used at the next Connect), then every
  * live setting of SRD 04 §4 while the client runs.
  * Receives: running — whether the client answers; live settings can be read only then;
  *           startup — the -v and -c options; onStartup — called with changed options;
- *           clientUp — a client runs (or is starting), so the config file is in use and read-only.
+ *           clientUp — a client runs (or is starting), so the startup options are in use and locked.
  * Returns: the tab.
  * Failure cases: shown as text above the live rows.
  */
@@ -96,7 +97,7 @@ export function SettingsTab({ running, clientUp, startup, onStartup }: {
       <h1 className="heading">Settings</h1>
       <div>
         <h2 className="subheading">Startup options</h2>
-        <SettingRow row={DEBUG_ROW} value={String(startup.debugLogging)}
+        <SettingRow row={clientUp ? DEBUG_ROW_LOCKED : DEBUG_ROW} value={String(startup.debugLogging)} locked={clientUp}
           onChange={(value) => onStartup({ ...startup, debugLogging: value === "true" })} />
         <label className="path-field">
           <span>Config file (-c)<span className="muted small">
@@ -105,7 +106,7 @@ export function SettingsTab({ running, clientUp, startup, onStartup }: {
             onChange={(e) => setConfig(e.target.value)}
             onBlur={commitConfig} onKeyDown={(e) => e.key === "Enter" && commitConfig()} />
         </label>
-        <p className="muted small">{running ? "Used at the next Connect." : "Used when you press Connect."}</p>
+        {!clientUp && <p className="muted small">Used when you press Connect.</p>}
       </div>
       <div>
         <h2 className="subheading">While connected</h2>
@@ -123,11 +124,17 @@ export function SettingsTab({ running, clientUp, startup, onStartup }: {
 /**
  * Goal: one setting with the control that fits it.
  * Receives: row — what to show; value — the current value (undefined while loading);
- *           onChange — called with a new value (text fields: on Enter or leaving the field).
+ *           onChange — called with a new value (text fields: on Enter or leaving the field);
+ *           locked — show the value but don't let it change (a startup option while connected).
  * Returns: the row.
  * Failure cases: none.
  */
-export function SettingRow({ row, value, onChange }: { row: Row; value: string | undefined; onChange: (value: string) => void }) {
+export function SettingRow({ row, value, onChange, locked = false }: {
+  row: Row;
+  value: string | undefined;
+  onChange: (value: string) => void;
+  locked?: boolean;
+}) {
   const [draft, setDraft] = useState(value ?? "");
   useEffect(() => setDraft(value ?? ""), [value]);
   const id = `setting-${row.key}`;
@@ -137,7 +144,7 @@ export function SettingRow({ row, value, onChange }: { row: Row; value: string |
   if (row.control === "switch") {
     control = (
       <input id={id} type="checkbox" role="switch" className="switch" checked={value === "true"}
-        disabled={value === undefined} onChange={(e) => onChange(String(e.target.checked))} />
+        disabled={locked || value === undefined} onChange={(e) => onChange(String(e.target.checked))} />
     );
   } else if (row.control === "level") {
     control = (
