@@ -19,7 +19,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [ ] 6 Single instance, tray with the five icons and the menu, hide-on-close, no-tray fallback (REQ-041–045)
 
 ## Stage 3: backend
-- [ ] 7 `vpnctl::parse` and its unit tests (every line of `03` §3)
+- [x] 7 `vpnctl::parse` and its unit tests (every line of `03` §3), with the exit-code mapping (`vpnctl::exit`), 22 tests
 - [ ] 8 `vpnctl::Runner` with timeouts, the fake vpnctl, integration tests
 - [ ] 9 `ServiceControl` over D-Bus: start, stop, properties, `PropertiesChanged`
 - [ ] 10 `EventWatcher` with backoff restart, `StatusPoller` with rates
