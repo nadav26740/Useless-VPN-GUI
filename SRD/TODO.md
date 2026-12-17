@@ -25,7 +25,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [ ] 10 `EventWatcher` with backoff restart, `StatusPoller` with rates
 - [ ] 11 `state::Machine` and its transition tests (`03` §4)
 - [ ] 12 `LastError` from the journal with the D-Bus fallback, failure mapping (`04` §5)
-- [ ] 13 `settings::Catalog` and checks, `BundleImporter` with pkexec
+- [ ] 13 `settings::Catalog` and checks (done: `settings.rs`, `conf.rs`), `BundleImporter` with pkexec (open)
 - [ ] 14 Tauri commands and events, hand-written TS types with shared JSON fixtures (G22)
 
 ## Stage 4: frontend
