@@ -1,0 +1,37 @@
+[package]
+name = "useless-vpn-gui"
+version = "0.1.0"
+description = "A small desktop GUI for the useless-vpn client"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.83"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tokio = { version = "1", features = ["io-util", "macros", "process", "sync", "time"] }
+
+# Keep the build cache small: no debug info for dependencies (Tauri pulls in ~400 crates).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"

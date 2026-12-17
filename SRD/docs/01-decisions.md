@@ -16,21 +16,22 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 |---|---|---|
 | G4 | App framework | Tauri 2: a Rust backend and a web frontend in the system WebKitGTK webview |
 | G5 | Frontend | React 19 with TypeScript, built with Vite. Chosen over Svelte and vanilla TS: inside Tauri the runtime cost difference is negligible (~60 KB gzipped vs ~3–10 KB, loaded from disk, next to a ~100 MB webview), so familiarity won |
-| G6 | Frontend state | React context with `useReducer`. No extra state library: the state is one status record, one settings record and an event list |
-| G7 | Styling | Plain CSS with custom properties (the tokens in `04` §6), one CSS module per component. No CSS framework |
+| G6 | Frontend state | Plain `useState` in `App.tsx`, passed down by props. No reducer, context or state library (G23) |
+| G7 | Styling | One plain CSS file with custom properties (the tokens in `04` §6). No CSS framework |
 | G20 | Dependencies | As few as possible, and only popular, well-maintained ones. The owner decides on any less-known one before it is added (2026-12-17). npm, not pnpm |
-| G21 | Crate layout | Cargo workspace: `crates/gui-core` (logic, no Tauri, tests without WebKit) and `src-tauri` (the app) |
-| G22 | Shared types | Hand-written TS types, checked against Rust by shared JSON fixtures. `ts-rs` dropped (owner, 2026-12-17) |
+| G21 | Crate layout | One crate, `src-tauri`, five small files (G23). Replaces the two-crate workspace (owner, 2026-12-17) |
+| G22 | Shared types | Hand-written TS types in `src/api.ts`, matching the Rust structs. `ts-rs` dropped (owner, 2026-12-17) |
+| G23 | Size | The GUI is a small window over CLI programs: `vpnctl`, `systemctl` and `pkexec`. No GUI-side state machine, no D-Bus library, no journal reading, no notifications, no Events tab. About 1000 lines of Rust and TypeScript in all (owner, 2026-12-17) |
 
 ## How the GUI talks to the client
 
 | # | Topic | Decision |
 |---|---|---|
 | G8 | Control channel | The backend runs the `vpnctl` binary. It never opens the control socket itself. The GUI depends only on vpnctl's documented arguments, output and exit codes (`03` §3) |
-| G9 | Events | One long-lived `vpnctl watch` child while the client runs. It is restarted when the client restarts |
-| G10 | Status | `vpnctl status` is polled: every 1 s while the window is visible, every 5 s while only the tray shows, and at once after any event |
+| G9 | Events | One long-lived `vpnctl watch` child while the client runs, restarted 2 s after it ends. Its lines wake the status poll and carry the fingerprint question |
+| G10 | Status | `vpnctl status` is polled every 2 s, and at once after any event or command. When the client isn't running, `systemctl is-failed` tells whether its last run failed |
 | G11 | Socket access | The control socket becomes `0660`, owned by group `vpnusers` (core change CC1). Members run vpnctl without sudo. The GUI never asks for a password for status, settings, disconnect or the fingerprint answer |
-| G12 | Start and stop | Connect starts `vpn-client.service` through systemd's D-Bus API. A polkit rule lets `vpnusers` start and stop that unit only (core change CC2). Disconnect runs `vpnctl disconnect`; the unit then stops by itself (exit 0). `StopUnit` is the fallback when the socket can't be reached |
+| G12 | Start and stop | Connect runs `systemctl start vpn-client.service` (changed from D-Bus by G23). A polkit rule lets `vpnusers` start and stop that unit only (core change CC2). Disconnect runs `vpnctl disconnect`; the unit then stops by itself (exit 0). `systemctl stop` is the fallback when the socket can't be reached |
 | G13 | Bundle import | `pkexec vpnctl import <bundle> [--force]`. This is the only action that asks for an admin password |
 | G14 | Privileges of the GUI | The GUI never runs as root and holds no key material. It never reads `client_key` |
 
@@ -38,7 +39,7 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 
 | # | Topic | Decision |
 |---|---|---|
-| G15 | Layout | Layout A: a compact 400 × 700 window opened from a tray icon, with a status screen and tabs for Settings, Events and Import (`04`) |
+| G15 | Layout | Layout A: a compact 400 × 700 window opened from a tray icon, with tabs Status, Settings and Import (`04`). The fingerprint question covers the tabs while it is open |
 | G16 | Tray | The tray icon shows the GUI state (off, connecting, connected, reconnecting, attention). Its menu has Open, Connect/Disconnect and Quit, since Tauri gets no tray click events on Linux |
 | G17 | Closing the window | Closing the window hides it. The VPN keeps its state. Quit in the tray menu ends the GUI, not the VPN |
 | G18 | Theme | Dark by default, a light theme following the desktop's `prefers-color-scheme` |
@@ -52,4 +53,5 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | Several profiles or servers | Deferred (G3) |
 | Making a key without a bundle (`vpnctl keygen`) in the GUI | Deferred. The bundle is the normal way (core S14) |
 | Byte counters and uptime | Need a core change to `status`. Until then the GUI shows packets and derives "connected for" from events (A-003) |
+| Events tab, desktop notifications, start at login, single instance, journal reason for a failed run | Dropped for size (G23). A failed run shows "see `journalctl -u vpn-client`" |
 | Translations | Deferred. Strings are kept in one file so they can be added later |

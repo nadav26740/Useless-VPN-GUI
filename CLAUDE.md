@@ -4,7 +4,7 @@ Instructions for Claude Code working in this repository.
 
 ## What this is
 
-The desktop GUI for the useless-vpn client (core repo: `~/infinity/gits/useless-vpn`). Tauri 2 with a Rust backend and a React 19 + TypeScript frontend. Client only; it controls the client through `vpnctl`, systemd (D-Bus) and `pkexec`, never through the control socket directly.
+The desktop GUI for the useless-vpn client (core repo: `~/infinity/gits/useless-vpn`). Tauri 2 with a Rust backend and a React 19 + TypeScript frontend. Client only; it controls the client through the CLI programs `vpnctl`, `systemctl` and `pkexec`, never through the control socket directly.
 
 ## Source of truth, in this order
 
@@ -18,7 +18,9 @@ The core's own SRD wins on how the client behaves. If docs disagree, report it t
 ## How to work
 
 - Follow `SRD/TODO.md` in order. Tick a box when its unit is built and tested.
-- Build and test after every task: `npm test`, `cargo test --workspace`, `cargo clippy --workspace -- -D warnings`.
+- Keep it small (G23): no new module, abstraction or dependency unless the owner asks.
+- Build and test after every task: `npm test`, `npm run build`, and in `src-tauri/`: `cargo test`, `cargo clippy --all-targets -- -D warnings`.
+- Run `cargo clean` in `src-tauri/` when the build cache grows past a few GB.
 - Dependencies: only those in `06` §3. Only popular, well-maintained ones; ask the owner before adding a less-known one.
 - Never touch the core repo from here. Core changes are listed in `SRD/docs/05-core-changes.md` and need the owner's approval there.
 - The GUI never runs as root, never uses a shell to start a process, and never reads key material.

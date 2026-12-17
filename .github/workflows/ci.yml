@@ -4,20 +4,31 @@ on:
   push:
   pull_request:
 
-permissions:
-  contents: read
-
 jobs:
-  rust-core:
-    name: gui-core (fmt, clippy, test)
+  build:
+    name: build, test, lint
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install the Rust toolchain
-        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
-      - name: Format
-        run: cargo fmt --all --check
-      - name: Lint
-        run: cargo clippy -p gui-core --all-targets -- -D warnings
-      - name: Test
-        run: cargo test -p gui-core
+      - name: System libraries for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Rust format
+        working-directory: src-tauri
+        run: cargo fmt --check
+      - name: Rust lint
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Rust tests
+        working-directory: src-tauri
+        run: cargo test
