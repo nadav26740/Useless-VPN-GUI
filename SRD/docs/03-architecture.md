@@ -84,8 +84,8 @@ Only these are exposed (capability file, [NFR-009]). Errors are `{ kind: "refuse
 | Command | Arguments | Runs | Returns |
 |---|---|---|---|
 | `status` | – | `vpnctl status` | `Status` |
-| `connect` | `server` or `null`, `debugLogging` | `pkexec tee /etc/vpnclient/client.conf` when the server fields changed, then `pkexec vpn-client -c /etc/vpnclient/client.conf [-v]` (returns once spawned) | – |
-| `read_server` | – | reads `client.conf` | `{ ip, tcp_port, udp_port }` |
+| `connect` | `server` or `null`, `debugLogging`, `config` | `pkexec tee /etc/vpnclient/client.conf` when the server fields changed, then `pkexec vpn-client -c <config> [-v]` (returns once spawned; `<config>` from Settings, default `/etc/vpnclient/client.conf`) | – |
+| `read_server` | `config` | reads the chosen config file | `{ ip, tcp_port, udp_port }` |
 | `disconnect` | – | `vpnctl disconnect`, or `pkexec kill -TERM <pid>` when vpnctl can't reach the client (socket not up, or no access) and a `vpn-client` process runs | – |
 | `logs` | – | – | the child's output so far, oldest first |
 | `answer_fingerprint` | `accept` | `vpnctl fingerprint accept\|reject` | – |

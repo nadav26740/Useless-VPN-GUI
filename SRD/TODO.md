@@ -19,7 +19,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [x] 4 `vpnctl.rs`: run, exit codes, `status` and `get` parsing, unit tests, 2026-12-17
 - [x] 5 `commands.rs`, `client.rs`: connect (child through pkexec), disconnect, logs, fingerprint, settings, bundle import, 2026-12-17
 - [x] 6 `monitor.rs` and `tray.rs`: status poll, watch child, tray icon and menu, hide on close, 2026-12-17
-- [x] 7c Startup options in Settings: `-v` switch, `-c` shown (G25), 2026-12-17
+- [x] 7c Startup options in Settings: `-v` switch, `-c` path field (G25), 2026-12-17
 - [x] 7b Server IP and port fields under Connect, written with `pkexec tee` (G24), 2026-12-17
 - [x] 7 Frontend as mockup A1: Status (text in the circle, failure box, traffic, quick switches), Settings, Log, Import, fingerprint question, 2026-12-17
 - [ ] 8 CI: build, test and clippy for `src-tauri` and the frontend

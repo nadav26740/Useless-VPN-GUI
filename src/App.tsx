@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parseFingerprint, parseReconnect, subscribe, type Fingerprint, type Reconnect, type Report } from "./api";
+import { DEFAULT_CONFIG, parseFingerprint, parseReconnect, subscribe, type Fingerprint, type Reconnect, type Report, type Startup } from "./api";
 import { Icon, type IconName } from "./icons";
 import { StatusTab } from "./StatusTab";
 import { SettingsTab } from "./SettingsTab";
@@ -9,8 +9,9 @@ import { FingerprintPrompt } from "./FingerprintPrompt";
 
 type Tab = "status" | "settings" | "log" | "import";
 
-/** Where the startup option is remembered between runs of the GUI. */
+/** Where the startup options are remembered between runs of the GUI. */
 const DEBUG_LOGGING_KEY = "useless-vpn.debug_logging";
+const CONFIG_KEY = "useless-vpn.config";
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: "status", label: "Status", icon: "shield" },
@@ -32,11 +33,15 @@ export function App() {
   const [question, setQuestion] = useState<Fingerprint | null>(null);
   const [reconnect, setReconnect] = useState<Reconnect | null>(null);
   const runningSince = useRef<number | null>(null);
-  const [debugLogging, setDebugLogging] = useState(() => localStorage.getItem(DEBUG_LOGGING_KEY) === "true");
+  const [startup, setStartup] = useState<Startup>(() => ({
+    debugLogging: localStorage.getItem(DEBUG_LOGGING_KEY) === "true",
+    config: localStorage.getItem(CONFIG_KEY) || DEFAULT_CONFIG,
+  }));
 
-  const changeDebugLogging = (on: boolean) => {
-    localStorage.setItem(DEBUG_LOGGING_KEY, String(on));
-    setDebugLogging(on);
+  const changeStartup = (next: Startup) => {
+    localStorage.setItem(DEBUG_LOGGING_KEY, String(next.debugLogging));
+    localStorage.setItem(CONFIG_KEY, next.config);
+    setStartup(next);
   };
 
   useEffect(() => {
@@ -66,10 +71,10 @@ export function App() {
       <main className="content">
         {question && <FingerprintPrompt question={question} onDone={() => setQuestion(null)} />}
         {!question && tab === "status" && (
-          <StatusTab report={report} runningSince={runningSince.current} reconnect={reconnect} debugLogging={debugLogging}
+          <StatusTab report={report} runningSince={runningSince.current} reconnect={reconnect} startup={startup}
             onOpenLog={() => setTab("log")} />
         )}
-        {!question && tab === "settings" && <SettingsTab running={!!report?.status} debugLogging={debugLogging} onDebugLogging={changeDebugLogging} />}
+        {!question && tab === "settings" && <SettingsTab running={!!report?.status} startup={startup} onStartup={changeStartup} />}
         {!question && tab === "log" && <LogTab />}
         {!question && tab === "import" && <ImportTab />}
       </main>

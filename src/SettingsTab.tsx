@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, errorText } from "./api";
+import { api, errorText, type Startup } from "./api";
 
 type Control = "switch" | "text" | "number" | "level" | "fixed";
 
@@ -61,33 +61,41 @@ export function useSettings(rows: Row[], running: boolean) {
   return { values, change, problem };
 }
 
-/** The client's startup arguments: `vpn-client [-c <config>] [-v]`. -c is fixed (G12, CC2). */
+/** The client's startup arguments: `vpn-client [-c <config>] [-v]` (G25). */
 const DEBUG_ROW: Row = { key: "startup.debug", label: "Debug logging (-v)", control: "switch", hint: "More detail in the Log tab" };
-const CONFIG_ROW: Row = { key: "startup.config", label: "Config file (-c)", control: "fixed", hint: "Fixed, so a polkit rule can allow it" };
-const CONFIG_FILE = "/etc/vpnclient/client.conf";
 
 /**
  * Goal: the Settings tab: the startup options (any time; used at the next Connect), then every
  * live setting of SRD 04 §4 while the client runs.
  * Receives: running — whether the client answers; live settings can be read only then;
- *           debugLogging — the -v option; onDebugLogging — called when it is switched.
+ *           startup — the -v and -c options; onStartup — called with changed options.
  * Returns: the tab.
  * Failure cases: shown as text above the live rows.
  */
-export function SettingsTab({ running, debugLogging, onDebugLogging }: {
+export function SettingsTab({ running, startup, onStartup }: {
   running: boolean;
-  debugLogging: boolean;
-  onDebugLogging: (on: boolean) => void;
+  startup: Startup;
+  onStartup: (startup: Startup) => void;
 }) {
   const { values, change, problem } = useSettings(ROWS, running);
+  const [config, setConfig] = useState(startup.config);
+  const commitConfig = () => {
+    const path = config.trim();
+    if (path && path !== startup.config) onStartup({ ...startup, config: path });
+  };
 
   return (
     <section className="page">
       <h1 className="heading">Settings</h1>
       <div>
         <h2 className="subheading">Startup options</h2>
-        <SettingRow row={DEBUG_ROW} value={String(debugLogging)} onChange={(value) => onDebugLogging(value === "true")} />
-        <SettingRow row={CONFIG_ROW} value={CONFIG_FILE} onChange={() => undefined} />
+        <SettingRow row={DEBUG_ROW} value={String(startup.debugLogging)}
+          onChange={(value) => onStartup({ ...startup, debugLogging: value === "true" })} />
+        <label className="path-field">
+          <span>Config file (-c)<span className="muted small"> · Enter or leave the field to use it</span></span>
+          <input className="mono" value={config} spellCheck={false} onChange={(e) => setConfig(e.target.value)}
+            onBlur={commitConfig} onKeyDown={(e) => e.key === "Enter" && commitConfig()} />
+        </label>
         <p className="muted small">{running ? "Used at the next Connect." : "Used when you press Connect."}</p>
       </div>
       <div>
@@ -98,7 +106,7 @@ export function SettingsTab({ running, debugLogging, onDebugLogging }: {
           <SettingRow key={row.key} row={row} value={values[row.key]} onChange={(value) => change(row.key, value)} />
         ))}
       </div>
-      {running && <p className="muted small">Ports, paths and offloads: edit /etc/vpnclient/client.conf, then reconnect.</p>}
+      {running && <p className="muted small">Ports, paths and offloads: edit {startup.config}, then reconnect.</p>}
     </section>
   );
 }

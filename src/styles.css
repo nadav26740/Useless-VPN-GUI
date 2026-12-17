@@ -102,6 +102,9 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   background: var(--surface); font-size: 13px;
 }
 
+.path-field { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.path-field input { width: 100%; height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; }
+
 /* Settings rows, also the quick switches on the Status tab */
 .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; border-bottom: 1px solid var(--border); }
 .row:last-child { border-bottom: 0; }

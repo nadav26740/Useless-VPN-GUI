@@ -47,6 +47,14 @@ export interface Server {
   udp_port: string;
 }
 
+/** The client's startup arguments, `vpn-client -c <config> [-v]` (G25). */
+export interface Startup {
+  debugLogging: boolean;
+  config: string;
+}
+
+export const DEFAULT_CONFIG = "/etc/vpnclient/client.conf";
+
 export interface Reconnect {
   delayMs: number;
   reason: string;
@@ -127,11 +135,11 @@ export const api = {
   logs: () => invoke<string[]>("logs"),
   /**
    * server: changed fields to write to client.conf first (one extra password prompt), or null.
-   * debugLogging: start the client with -v.
+   * debugLogging: start the client with -v; config: the -c config file.
    */
-  connect: (server: Server | null, debugLogging: boolean) =>
-    invoke<void>("connect", { server, debugLogging }),
-  readServer: () => invoke<Server>("read_server"),
+  connect: (server: Server | null, debugLogging: boolean, config: string) =>
+    invoke<void>("connect", { server, debugLogging, config }),
+  readServer: (config: string) => invoke<Server>("read_server", { config }),
   disconnect: () => invoke<void>("disconnect"),
   answerFingerprint: (accept: boolean) => invoke<void>("answer_fingerprint", { accept }),
   getSetting: (key: string) => invoke<string>("get_setting", { key }),

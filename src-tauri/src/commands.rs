@@ -67,12 +67,14 @@ pub async fn status() -> Result<Status, VpnctlError> {
 /// * `app` - The app.
 /// * `server` - The server fields of the Status tab; `None` keeps the config file as it is.
 /// * `debug_logging` - Start with `-v` (the Settings tab's startup option).
+/// * `config` - The `-c` config file (also a Settings tab startup option).
 ///
 /// # Returns
 /// Nothing once the child is spawned; the window follows the start-up.
 ///
 /// # Errors
-/// [`VpnctlError::Refused`] for a bad field, a failed or cancelled write (`cancelled`), when the
+/// [`VpnctlError::Refused`] for a bad field or config path, a failed or cancelled write
+/// (`cancelled`), when the
 /// client already runs, or when pkexec can't be started.
 // Must be async: Tauri runs sync commands on the GTK main thread, where there is no Tokio
 // runtime, and spawning the child there panics inside WebKit's callback and aborts the app.
@@ -81,25 +83,31 @@ pub async fn connect(
     app: AppHandle,
     server: Option<Server>,
     debug_logging: bool,
+    config: String,
 ) -> Result<(), VpnctlError> {
-    app.state::<Client>().set_debug_logging(debug_logging);
+    conf::check_path(&config).await?;
     if let Some(server) = server {
         server.check()?;
-        conf::write_server(&server).await?;
+        conf::write_server(&config, &server).await?;
     }
+    app.state::<Client>().set_startup(debug_logging, config);
     crate::client::start(&app)
 }
 
 /// Reads the server address from the config file, for the Status tab.
 ///
+/// # Arguments
+/// * `config` - The config file chosen in the Settings tab.
+///
 /// # Returns
 /// The IP and ports; empty fields for missing keys.
 ///
 /// # Errors
-/// [`VpnctlError::Refused`] when the file can't be read.
+/// [`VpnctlError::Refused`] when the path is malformed or the file can't be read.
 #[tauri::command]
-pub async fn read_server() -> Result<Server, VpnctlError> {
-    conf::read_server().await
+pub async fn read_server(config: String) -> Result<Server, VpnctlError> {
+    conf::check_path(&config).await?;
+    conf::read_server(&config).await
 }
 
 /// Stops the client ([REQ-006], [REQ-007]).

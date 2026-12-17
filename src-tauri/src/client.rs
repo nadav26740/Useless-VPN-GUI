@@ -12,7 +12,7 @@ use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Command;
 
 use crate::commands::{run_program, Refresh, PKEXEC, PKEXEC_CANCELLED};
-use crate::conf::CLIENT_CONF;
+use crate::conf::DEFAULT_CONF;
 use crate::vpnctl::{self, VpnctlError};
 
 const VPN_CLIENT: &str = "/usr/local/bin/vpn-client";
@@ -80,6 +80,8 @@ struct Inner {
     pid: Option<u32>,
     /// Start with `-v` (debug logging). Kept so the tray's Connect uses the window's choice.
     debug_logging: bool,
+    /// The `-c` config file; `None` for the default. Kept for the tray, likewise.
+    config: Option<String>,
     last_exit: Option<Exit>,
     log: VecDeque<String>,
     run_lines: VecDeque<String>,
@@ -115,13 +117,15 @@ impl Client {
         self.lock().log.iter().cloned().collect()
     }
 
-    /// Chooses whether the next start passes `-v` (debug logging), the client's only startup
-    /// option besides `-c`.
+    /// Sets the startup options for the next start: `-v` and `-c`, the client's only ones (G25).
     ///
     /// # Arguments
-    /// * `on` - `true` for debug logging.
-    pub fn set_debug_logging(&self, on: bool) {
-        self.lock().debug_logging = on;
+    /// * `debug_logging` - `true` to pass `-v`.
+    /// * `config` - The config file, already checked.
+    pub fn set_startup(&self, debug_logging: bool, config: String) {
+        let mut inner = self.lock();
+        inner.debug_logging = debug_logging;
+        inner.config = Some(config);
     }
 
     /// Keeps one output line, dropping the oldest past the limits.
@@ -162,8 +166,12 @@ pub fn start(app: &AppHandle) -> Result<(), VpnctlError> {
         )));
     }
     let debug_flag = inner.debug_logging.then_some(DEBUG_FLAG);
+    let config = inner
+        .config
+        .clone()
+        .unwrap_or_else(|| DEFAULT_CONF.to_owned());
     let mut child = Command::new(PKEXEC)
-        .args([VPN_CLIENT, "-c", CLIENT_CONF])
+        .args([VPN_CLIENT, "-c", config.as_str()])
         .args(debug_flag)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

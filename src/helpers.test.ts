@@ -50,7 +50,7 @@ group("circle text (SRD 04 §5)", () => {
   });
   it("gives advice for known failures", () => {
     expect(hintFor("HOST KEY CHANGED: …")).toContain("import a new bundle");
-    expect(hintFor("/etc/vpnclient/client.conf line 1 is not 'key = value'")).toContain("client.conf");
+    expect(hintFor("/etc/vpnclient/client.conf line 1 is not 'key = value'")).toContain("Config file");
     expect(hintFor(null)).toContain("log");
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errorText, isUp, runFailed, type Reconnect, type Report, type Server, type Status } from "./api";
+import { api, errorText, isUp, runFailed, type Reconnect, type Report, type Server, type Startup, type Status } from "./api";
 import { Icon, type IconName } from "./icons";
 import { QUICK_ROWS, SettingRow, useSettings } from "./SettingsTab";
 
@@ -27,7 +27,7 @@ const HINTS: [RegExp, string][] = [
   [/AUTH_FAILED/, "The server refused this computer's key. Ask your admin for a new bundle."],
   [/REVOKED/, "Your access was revoked. Ask your admin."],
   [/fingerprint rejected/, "You rejected the server's fingerprint."],
-  [/client\.conf/, "Fix /etc/vpnclient/client.conf, or import a bundle."],
+  [/client\.conf|\.conf line/, "Fix the config file (Settings › Config file), or import a bundle."],
   [/root|CAP_NET_ADMIN/, "The client must run as root."],
 ];
 
@@ -109,14 +109,14 @@ export function rates(
 /**
  * Goal: the Status tab (mockup A1): server, state circle, main button, failure, traffic, switches.
  * Receives: report — the latest report; runningSince — when RUNNING was first seen;
- *           reconnect — the last reconnect event; debugLogging — start with -v;
+ *           reconnect — the last reconnect event; startup — the -v and -c options;
  *           onOpenLog — switches to the Log tab.
  * Returns: the tab.
  * Failure cases: a refused Connect or Disconnect is shown under the button.
  */
-export function StatusTab({ report, runningSince, reconnect, debugLogging, onOpenLog }: {
+export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog }: {
   report: Report | null;
-  debugLogging: boolean;
+  startup: Startup;
   runningSince: number | null;
   reconnect: Reconnect | null;
   onOpenLog: () => void;
@@ -132,14 +132,20 @@ export function StatusTab({ report, runningSince, reconnect, debugLogging, onOpe
   const [server, setServer] = useState<Server | null>(null);
 
   useEffect(() => {
+    setSaved(null);
+    setServer(null);
+  }, [startup.config]);
+
+  useEffect(() => {
     if (up) return;
-    api.readServer()
+    setProblem("");
+    api.readServer(startup.config)
       .then((read) => {
         setSaved(read);
         setServer((typed) => typed ?? read);
       })
       .catch((error) => setProblem(errorText(error)));
-  }, [up]);
+  }, [up, startup.config]);
 
   const changed = !!server && !!saved && JSON.stringify(server) !== JSON.stringify(saved);
 
@@ -149,7 +155,7 @@ export function StatusTab({ report, runningSince, reconnect, debugLogging, onOpe
     try {
       if (up) await api.disconnect();
       else {
-        await api.connect(changed ? server : null, debugLogging);
+        await api.connect(changed ? server : null, startup.debugLogging, startup.config);
         if (changed) setSaved(server);
       }
     } catch (error) {
@@ -165,7 +171,7 @@ export function StatusTab({ report, runningSince, reconnect, debugLogging, onOpe
       <div className="server-row">
         <div className="field">
           <span className="muted small">{status ? "Server" : "Profile"}</span>
-          <span className="mono">{status?.server ?? "/etc/vpnclient/client.conf"}</span>
+          <span className="mono">{status?.server ?? startup.config}</span>
         </div>
         <button className="icon-button" aria-label="Open the log" onClick={onOpenLog}><Icon name="log" size={20} /></button>
       </div>

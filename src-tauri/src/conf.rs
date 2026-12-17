@@ -13,7 +13,10 @@ use tokio::process::Command;
 use crate::commands::{PKEXEC, PKEXEC_CANCELLED};
 use crate::vpnctl::VpnctlError;
 
-pub const CLIENT_CONF: &str = "/etc/vpnclient/client.conf";
+/// The config file when the Settings tab names no other (`vpn-client -c`).
+pub const DEFAULT_CONF: &str = "/etc/vpnclient/client.conf";
+/// Linux's longest path.
+const MAX_PATH_BYTES: usize = 4096;
 const TEE: &str = "/usr/bin/tee";
 const SECTION: &str = "[server]";
 const KEY_IP: &str = "ip";
@@ -52,23 +55,54 @@ impl Server {
     }
 }
 
-/// Reads the server address from the config file.
+/// Checks the config file chosen in the Settings tab (G25) before the client or tee gets it.
+///
+/// # Arguments
+/// * `path` - The path as typed.
+///
+/// # Returns
+/// Nothing when it is an absolute path, without spaces or control characters, of an existing
+/// regular file.
+///
+/// # Errors
+/// [`VpnctlError::Refused`] saying what is wrong.
+pub async fn check_path(path: &str) -> Result<(), VpnctlError> {
+    let well_formed = path.starts_with('/')
+        && path.len() <= MAX_PATH_BYTES
+        && !path.chars().any(|c| c.is_whitespace() || c.is_control());
+    if !well_formed {
+        return Err(refused(
+            "the config file must be an absolute path without spaces",
+        ));
+    }
+    match tokio::fs::metadata(path).await {
+        Ok(found) if found.is_file() => Ok(()),
+        Ok(_) => Err(refused(&format!("{path} is not a file"))),
+        Err(error) => Err(refused(&format!("can't use {path}: {error}"))),
+    }
+}
+
+/// Reads the server address from a config file.
+///
+/// # Arguments
+/// * `path` - The config file, already checked.
 ///
 /// # Returns
 /// The values; fields missing from the file stay empty.
 ///
 /// # Errors
 /// [`VpnctlError::Refused`] when the file can't be read (it doesn't exist before an import).
-pub async fn read_server() -> Result<Server, VpnctlError> {
-    let text = tokio::fs::read_to_string(CLIENT_CONF)
+pub async fn read_server(path: &str) -> Result<Server, VpnctlError> {
+    let text = tokio::fs::read_to_string(path)
         .await
-        .map_err(|error| refused(&format!("can't read {CLIENT_CONF}: {error}")))?;
+        .map_err(|error| refused(&format!("can't read {path}: {error}")))?;
     Ok(parse_server(&text))
 }
 
 /// Writes a changed server address into the config file, keeping every other line.
 ///
 /// # Arguments
+/// * `path` - The config file, already checked.
 /// * `server` - The new values, already checked.
 ///
 /// # Returns
@@ -77,19 +111,20 @@ pub async fn read_server() -> Result<Server, VpnctlError> {
 /// # Errors
 /// [`VpnctlError::Refused`] when the file can't be read, the password dialog was dismissed
 /// (`cancelled`) or `tee` fails.
-pub async fn write_server(server: &Server) -> Result<(), VpnctlError> {
-    let text = tokio::fs::read_to_string(CLIENT_CONF)
+pub async fn write_server(path: &str, server: &Server) -> Result<(), VpnctlError> {
+    let text = tokio::fs::read_to_string(path)
         .await
-        .map_err(|error| refused(&format!("can't read {CLIENT_CONF}: {error}")))?;
+        .map_err(|error| refused(&format!("can't read {path}: {error}")))?;
     if parse_server(&text) == trimmed(server) {
         return Ok(());
     }
-    write_as_root(&with_server(&text, server)).await
+    write_as_root(path, &with_server(&text, server)).await
 }
 
 /// Replaces the config file's content through `pkexec tee`, never a shell ([NFR-007]).
 ///
 /// # Arguments
+/// * `path` - The config file, already checked.
 /// * `content` - The whole new file.
 ///
 /// # Returns
@@ -97,9 +132,9 @@ pub async fn write_server(server: &Server) -> Result<(), VpnctlError> {
 ///
 /// # Errors
 /// [`VpnctlError::Refused`] with `cancelled`, tee's exit code, or the I/O error.
-async fn write_as_root(content: &str) -> Result<(), VpnctlError> {
+async fn write_as_root(path: &str, content: &str) -> Result<(), VpnctlError> {
     let mut child = Command::new(PKEXEC)
-        .args([TEE, CLIENT_CONF])
+        .args([TEE, path])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -290,6 +325,19 @@ mod tests {
             new,
             "[server]\nip = 1.2.3.4\ntcp_port = 1\nudp_port = 2\n[tunnel]\nkill_switch = true\n"
         );
+    }
+
+    #[tokio::test]
+    async fn checks_the_config_path() {
+        let file = std::env::temp_dir().join(format!("gui-conf-test-{}", std::process::id()));
+        std::fs::write(&file, "[server]\n").ok();
+        let path = file.to_string_lossy().into_owned();
+        assert!(check_path(&path).await.is_ok());
+        assert!(check_path("client.conf").await.is_err());
+        assert!(check_path("/etc/vpn client.conf").await.is_err());
+        assert!(check_path("/tmp").await.is_err());
+        std::fs::remove_file(&file).ok();
+        assert!(check_path(&path).await.is_err());
     }
 
     #[test]
