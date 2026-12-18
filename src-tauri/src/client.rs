@@ -11,9 +11,9 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Command;
 
-use crate::commands::{run_program, Refresh, PKEXEC, PKEXEC_CANCELLED};
+use crate::commands::Refresh;
 use crate::conf::DEFAULT_CONF;
-use crate::vpnctl::{self, VpnctlError};
+use crate::vpnctl::{self, VpnctlError, PKEXEC, PKEXEC_CANCELLED};
 
 const VPN_CLIENT: &str = "/usr/local/bin/vpn-client";
 const KILL: &str = "/usr/bin/kill";
@@ -239,15 +239,12 @@ pub async fn stop(app: &AppHandle) -> Result<(), VpnctlError> {
 /// Nothing once `kill` succeeded.
 ///
 /// # Errors
-/// [`VpnctlError::Refused`] with `cancelled` or kill's message.
+/// [`VpnctlError::Refused`] with [`vpnctl::CANCELLED`] or kill's message.
 async fn force_stop(pid: u32) -> Result<(), VpnctlError> {
     let pid = pid.to_string();
-    match run_program(PKEXEC, &[KILL, "-TERM", &pid], KILL_TIMEOUT).await {
-        Err(crate::commands::ProgramError::Exit(code, _)) if PKEXEC_CANCELLED.contains(&code) => {
-            Err(VpnctlError::Refused("cancelled".to_owned()))
-        }
-        other => other.map(drop).map_err(VpnctlError::from),
-    }
+    vpnctl::pkexec(&[KILL, "-TERM", &pid], None, KILL_TIMEOUT)
+        .await
+        .map(drop)
 }
 
 /// Reads one output stream of the child line by line, keeping and forwarding each line.

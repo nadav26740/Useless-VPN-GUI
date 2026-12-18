@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, errorText } from "./api";
+import { api, errorText, refusal } from "./api";
+import { bundle } from "./strings";
 
 /**
  * Goal: the Import tab: pick a bundle and install it with `pkexec vpnctl import` (SRD US-007).
@@ -26,11 +27,11 @@ export function ImportTab() {
     setNeedsForce(false);
     try {
       const done = await api.importBundle(path, force);
-      setMessage(`${done}. The bundle file holds your private key: delete it now.`);
+      setMessage(bundle.done(done));
     } catch (error) {
-      const text = errorText(error);
-      setNeedsForce(text.includes("use --force"));
-      setMessage(text === "cancelled" ? "Import cancelled." : text);
+      const reason = refusal(error);
+      setNeedsForce(reason.includes("use --force"));
+      setMessage(reason === "cancelled" ? bundle.cancelled : errorText(error));
     } finally {
       setBusy(false);
     }
@@ -38,19 +39,19 @@ export function ImportTab() {
 
   return (
     <section className="page">
-      <h1 className="heading">Import a bundle</h1>
-      <p className="muted">Your server admin sends you a .bundle file. Importing it asks for the admin password.</p>
-      <button className="button" onClick={pick} disabled={busy}>Choose bundle file…</button>
+      <h1 className="heading">{bundle.heading}</h1>
+      <p className="muted">{bundle.intro}</p>
+      <button className="button" onClick={pick} disabled={busy}>{bundle.choose}</button>
       {path && <p className="mono small">{path}</p>}
       {path && !needsForce && (
         <button className="button go" onClick={() => runImport(false)} disabled={busy}>
-          {busy ? "Importing…" : "Import"}
+          {busy ? bundle.importing : bundle.import}
         </button>
       )}
       {message && <p className={needsForce ? "problem" : "muted"} role="status">{message}</p>}
       {needsForce && (
         <button className="button danger" onClick={() => runImport(true)} disabled={busy}>
-          Replace the existing setup
+          {bundle.replace}
         </button>
       )}
     </section>

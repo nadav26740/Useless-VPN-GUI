@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { api, errorText, type Fingerprint } from "./api";
+import { api, errorText, refusal, type Fingerprint } from "./api";
 import { Icon } from "./icons";
+import { fingerprint as words } from "./strings";
 
 /** Characters per group when the fingerprint is shown grouped, for comparing by eye. */
 const GROUP = 4;
@@ -32,9 +33,8 @@ export function FingerprintPrompt({ question, onDone }: { question: Fingerprint;
       await api.answerFingerprint(accept);
       onDone();
     } catch (error) {
-      const text = errorText(error);
-      if (text.startsWith("no_pending_fingerprint")) onDone();
-      else setProblem(text);
+      if (refusal(error).startsWith("no_pending_fingerprint")) onDone();
+      else setProblem(errorText(error));
     }
   };
 
@@ -42,22 +42,21 @@ export function FingerprintPrompt({ question, onDone }: { question: Fingerprint;
     <section className="page fingerprint">
       <div className="title-row">
         <span className="accent-text"><Icon name="key" size={28} /></span>
-        <h1 className="heading">Check this server</h1>
+        <h1 className="heading">{words.heading}</h1>
       </div>
       <p>
-        This computer has not seen <span className="mono">{question.server}</span> before. Compare the
-        fingerprint with the one your admin sent you.
+        {words.unseenBefore} <span className="mono">{question.server}</span> {words.unseenAfter}
       </p>
       <div className="card">
-        <span className="muted small">ED25519 fingerprint</span>
+        <span className="muted small">{words.label}</span>
         <span className="mono fp">{question.fingerprint}</span>
-        <span className="muted small mono">Grouped: {grouped(question.fingerprint)}</span>
+        <span className="muted small mono">{words.grouped} {grouped(question.fingerprint)}</span>
       </div>
-      <p className="muted">Accept only if every character matches. If the key ever changes, the client refuses to connect.</p>
+      <p className="muted">{words.advice}</p>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <div className="pair">
-        <button className="button" onClick={() => answer(false)}>Reject</button>
-        <button className="button accent" onClick={() => answer(true)}>They match</button>
+        <button className="button" onClick={() => answer(false)}>{words.reject}</button>
+        <button className="button accent" onClick={() => answer(true)}>{words.accept}</button>
       </div>
     </section>
   );

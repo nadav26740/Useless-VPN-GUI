@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, subscribeLog } from "./api";
+import { log } from "./strings";
 
 /** Lines kept on screen, as in the backend. */
 const MAX_LINES = 1000;
@@ -38,12 +39,12 @@ export function LogTab() {
   return (
     <section className="page log-page">
       <div className="server-row">
-        <h1 className="heading">Log</h1>
+        <h1 className="heading">{log.heading}</h1>
         <button className="button small-button" onClick={() => navigator.clipboard.writeText(lines.join("\n"))}
-          disabled={lines.length === 0}>Copy</button>
+          disabled={lines.length === 0}>{log.copy}</button>
       </div>
       {lines.length === 0
-        ? <p className="muted">No output yet. vpn-client's messages appear here once you press Connect.</p>
+        ? <p className="muted">{log.empty}</p>
         : <pre className="log" ref={view} onScroll={onScroll}>{lines.join("\n")}</pre>}
     </section>
   );

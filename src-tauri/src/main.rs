@@ -37,7 +37,6 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::status,
             commands::connect,
             commands::disconnect,
             commands::answer_fingerprint,

@@ -6,7 +6,6 @@
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "allow-status",
     "allow-connect",
     "allow-disconnect",
     "allow-answer-fingerprint",

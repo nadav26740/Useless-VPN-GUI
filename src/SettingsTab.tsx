@@ -1,27 +1,27 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type Startup } from "./api";
+import { settings, settingWords } from "./strings";
 
 type Control = "switch" | "text" | "number" | "level" | "fixed";
 
+/** A setting row; its label and hint are in strings.ts under the same key. */
 export interface Row {
   key: string;
-  label: string;
   control: Control;
-  hint?: string;
 }
 
-/** The settings shown, in order (SRD 04 §4). "fixed" rows need a client.conf edit and a restart. */
+/** The settings shown, in order (SRD 04 §4). "fixed" rows need a client.conf edit and a restart (G19). */
 const ROWS: Row[] = [
-  { key: "tunnel.kill_switch", label: "Kill switch", control: "switch", hint: "Block traffic outside the tunnel" },
-  { key: "tunnel.udp_enabled", label: "Fast path (UDP)", control: "switch", hint: "Falls back to TCP on its own" },
-  { key: "tunnel.dns_servers", label: "DNS servers", control: "text", hint: "Up to 3, comma separated; empty = server's" },
-  { key: "tunnel.udp_silent_drop", label: "Drop bad UDP silently", control: "switch" },
-  { key: "tunnel.rekey_interval_s", label: "Rekey interval (s)", control: "number", hint: "60–3600" },
-  { key: "logging.level", label: "Log level", control: "level" },
-  { key: "logging.file", label: "Log file", control: "fixed", hint: "Empty = the Log tab" },
-  { key: "server.ip", label: "Server", control: "fixed" },
-  { key: "server.tcp_port", label: "TCP port", control: "fixed" },
-  { key: "server.udp_port", label: "UDP port", control: "fixed" },
+  { key: "tunnel.kill_switch", control: "switch" },
+  { key: "tunnel.udp_enabled", control: "switch" },
+  { key: "tunnel.dns_servers", control: "text" },
+  { key: "tunnel.udp_silent_drop", control: "switch" },
+  { key: "tunnel.rekey_interval_s", control: "number" },
+  { key: "logging.level", control: "level" },
+  { key: "logging.file", control: "fixed" },
+  { key: "server.ip", control: "fixed" },
+  { key: "server.tcp_port", control: "fixed" },
+  { key: "server.udp_port", control: "fixed" },
 ];
 
 /** The two switches the Status tab shows (mockup A1). */
@@ -54,16 +54,15 @@ export function useSettings(rows: Row[], running: boolean) {
       await api.setSetting(key, value);
     } catch (error) {
       setValues((current) => ({ ...current, [key]: previous }));
-      setProblem(`${key}: ${errorText(error)}`);
+      setProblem(settings.refused(key, errorText(error)));
     }
   };
 
   return { values, change, problem };
 }
 
-/** The client's startup arguments: `vpn-client [-c <config>] [-v]` (G25). */
-const DEBUG_ROW: Row = { key: "startup.debug", label: "Debug logging (-v)", control: "switch", hint: "More detail in the Log tab" };
-const DEBUG_ROW_LOCKED: Row = { ...DEBUG_ROW, hint: "In use; disconnect to change it" };
+/** The client's startup argument `-v` (G25); `-c` is the config field. */
+const DEBUG_ROW: Row = { key: "startup.debug", control: "switch" };
 
 /**
  * Goal: the Settings tab: the startup options (any time; used at the next Connect), then every
@@ -94,29 +93,29 @@ export function SettingsTab({ running, clientUp, startup, onStartup }: {
 
   return (
     <section className="page">
-      <h1 className="heading">Settings</h1>
+      <h1 className="heading">{settings.heading}</h1>
       <div>
-        <h2 className="subheading">Startup options</h2>
-        <SettingRow row={clientUp ? DEBUG_ROW_LOCKED : DEBUG_ROW} value={String(startup.debugLogging)} locked={clientUp}
+        <h2 className="subheading">{settings.startup}</h2>
+        <SettingRow row={DEBUG_ROW} value={String(startup.debugLogging)} locked={clientUp}
           onChange={(value) => onStartup({ ...startup, debugLogging: value === "true" })} />
         <label className="path-field">
-          <span>Config file (-c)<span className="muted small">
-            {clientUp ? " · In use; disconnect to change it" : " · Enter or leave the field to use it"}</span></span>
+          <span>{settings.configFile}<span className="muted small">
+            {clientUp ? settings.configLocked : settings.configHow}</span></span>
           <input className="mono" value={config} spellCheck={false} readOnly={clientUp} aria-readonly={clientUp}
             onChange={(e) => setConfig(e.target.value)}
             onBlur={commitConfig} onKeyDown={(e) => e.key === "Enter" && commitConfig()} />
         </label>
-        {!clientUp && <p className="muted small">Used when you press Connect.</p>}
+        {!clientUp && <p className="muted small">{settings.usedAtConnect}</p>}
       </div>
       <div>
-        <h2 className="subheading">While connected</h2>
-        {!running && <p className="muted small">Connect to see and change these settings.</p>}
+        <h2 className="subheading">{settings.live}</h2>
+        {!running && <p className="muted small">{settings.connectFirst}</p>}
         {running && problem && <p className="problem" role="alert">{problem}</p>}
         {running && ROWS.map((row) => (
           <SettingRow key={row.key} row={row} value={values[row.key]} onChange={(value) => change(row.key, value)} />
         ))}
       </div>
-      {running && <p className="muted small">Log file, ports, paths and offloads: edit {startup.config}, then reconnect.</p>}
+      {running && <p className="muted small">{settings.restartOnly(startup.config)}</p>}
     </section>
   );
 }
@@ -125,7 +124,8 @@ export function SettingsTab({ running, clientUp, startup, onStartup }: {
  * Goal: one setting with the control that fits it.
  * Receives: row — what to show; value — the current value (undefined while loading);
  *           onChange — called with a new value (text fields: on Enter or leaving the field);
- *           locked — show the value but don't let it change (a startup option while connected).
+ *           locked — show the value but don't let it change (a startup option while connected);
+ *           its hint then says why.
  * Returns: the row.
  * Failure cases: none.
  */
@@ -139,6 +139,8 @@ export function SettingRow({ row, value, onChange, locked = false }: {
   useEffect(() => setDraft(value ?? ""), [value]);
   const id = `setting-${row.key}`;
   const commit = () => draft !== (value ?? "") && onChange(draft);
+  const words = settingWords[row.key];
+  const hint = locked ? settings.inUse : words?.hint ?? row.key;
 
   let control;
   if (row.control === "switch") {
@@ -164,8 +166,8 @@ export function SettingRow({ row, value, onChange, locked = false }: {
   return (
     <div className="row">
       <label htmlFor={id}>
-        {row.label}
-        <span className="muted small">{row.hint ?? row.key}</span>
+        {words?.label ?? row.key}
+        <span className="muted small">{hint}</span>
       </label>
       {control}
     </div>
