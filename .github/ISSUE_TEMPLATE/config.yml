@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Problem with the VPN client itself
+    url: https://github.com/nadav26740/Useless-VPN/issues
+    about: Connection, login or traffic problems that also happen with vpn-client in a terminal.
+  - name: Report a security problem
+    url: https://github.com/nadav26740/Useless-VPN-GUI/security/advisories/new
+    about: Please report security problems privately, not in a public issue.

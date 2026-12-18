@@ -1,0 +1,66 @@
+name: Bug report
+description: The GUI does something wrong, or crashes.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For a security problem, don't use this form: follow SECURITY.md instead.
+        If the VPN fails the same way with `sudo vpn-client` in a terminal, report it in the core repo.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Status tab
+        2. Press Connect
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: gui-version
+    attributes:
+      label: GUI version
+      description: The release (such as v0.2.5), or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: core-version
+    attributes:
+      label: Core version
+      description: The release or commit of the useless-vpn client (vpn-client and vpnctl).
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed the GUI
+      options:
+        - AppImage from the Releases page
+        - .deb
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and desktop
+      placeholder: Ubuntu 24.04, GNOME 46 (Wayland)
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log tab output
+      description: Turn on Debug logging (-v) in Settings, try again, and paste the Log tab's text. Remove anything private, such as server addresses you don't want to share.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: If the problem is something you can see, drag a screenshot here.
