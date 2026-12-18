@@ -31,7 +31,7 @@ Adding anything else needs the owner's approval ([CON-005]). The list was cut on
 
 | Side | Allowed |
 |---|---|
-| Rust | `tauri` (features `tray-icon`, `image-png`), `tauri-plugin-dialog` (file picker, backend only), `tokio`, `serde` |
+| Rust | `tauri` (features `tray-icon`, `image-png`), `tauri-plugin-dialog` (file picker, backend only), `tokio`, `serde`, `serde_json` (for CC7; already built as part of Tauri, owner 2026-12-18) |
 | Frontend | `react`, `react-dom`, `@tauri-apps/api` |
 | Dev only | `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `@tauri-apps/cli`, `@types/react`, `@types/react-dom` |
 

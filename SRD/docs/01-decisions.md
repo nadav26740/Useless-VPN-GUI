@@ -36,7 +36,7 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | G12 | Start and stop | Connect runs `pkexec /usr/local/bin/vpn-client -c /etc/vpnclient/client.conf` as a child of the GUI, no systemd (owner, 2026-12-17). The child's stdout and stderr are the Log tab; its last line before exit is the failure reason. Disconnect runs `vpnctl disconnect`; when the socket isn't up yet, `pkexec kill -TERM <pid>`. A polkit rule may let `vpnusers` run that one command without a password (CC2) |
 | G13 | Bundle import | `pkexec vpnctl import <bundle> [--force]`. This is the only action that asks for an admin password |
 | G14 | Privileges of the GUI | The GUI never runs as root and holds no key material. It never reads `client_key` |
-| G26 | vpnctl output format | vpnctl gets an option `--format=json` that prints every answer as JSON (core change CC7). Once it lands, the GUI runs vpnctl with it instead of parsing text (owner, 2026-12-18, closes A-002) |
+| G26 | vpnctl output format | vpnctl gets an option `--format=json` that prints every answer as JSON (core change CC7). Once it lands, the GUI runs vpnctl with it instead of parsing text. Errors are JSON on stdout too, setting values are strings, `vpnctl get` without a key returns every setting, and there is no version field (`05` "CC7 output format"; owner, 2026-12-18, closes A-002) |
 
 ## Look and behaviour
 

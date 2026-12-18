@@ -23,7 +23,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [x] 7b Server IP and port fields under Connect, written with `pkexec tee` (G24), 2026-12-17
 - [x] 7 Frontend as mockup A1: Status (text in the circle, failure box, traffic, quick switches), Settings, Log, Import, fingerprint question, 2026-12-17
 - [ ] 8 CI: build, test and clippy for `src-tauri` and the frontend
-- [ ] 8b Use CC5 (bytes per second, real uptime) and CC7 (`--format=json`) once they land in the core
+- [ ] 8b Use CC5 (bytes per second, real uptime) and CC7 (`--format=json` with `serde_json`, one `get` for all settings) once they land in the core
 
 ## Stage 3: packaging
 - [ ] 9 `.deb` with polkit rule, tmpfiles entry, postinst
