@@ -12,11 +12,11 @@ Mockups: https://claude.ai/artifact/6sjSAB5pBFk1gLXv8oPiRs (artboards A1 and A2)
 
 | Area | Content |
 |---|---|
-| Header | Server IP (`server` from status, else `server.ip` from `client.conf`) |
+| Header | Server IP (`server` from status), else the profile's path. At the right, the Profiles button: a list of the `*.conf` files in `/etc/vpnclient` by name, without `.conf`, the one in use ticked. Picking one sets the config file (G3, G25). While a client runs, the list is shown but locked, with "In use; disconnect to change the profile" |
 | Status ring | 120 px circle with a shield icon. Colour, icon and words per state (§5) |
 | Status line | e.g. `over UDP · for 42 min · 10.8.0.2/24` |
 | Main button | Connect, or Disconnect, full width, 48 px high |
-| Traffic card | Packets per second, a 60 s sparkline of rx and tx, then IPv6, dropped, reconnects |
+| Traffic card | Title "Traffic", rx and tx bit rates (`4.2 Mb/s`, [REQ-011]), a 60 s sparkline of them, then IPv6, dropped, reconnects |
 | Quick switches | Kill switch (`tunnel.kill_switch`), Fast path UDP (`tunnel.udp_enabled`) |
 
 ## 3. Tray
@@ -41,7 +41,7 @@ Menu: `Open useless-vpn` · `Connect` or `Disconnect` · separator · `Quit`. Ic
 | `tunnel.udp_silent_drop` | switch | `true`/`false` | yes |
 | `tunnel.rekey_interval_s` | number | integer 60–3600 | yes |
 | `logging.level` | select | `error`, `warn`, `info`, `debug` | yes |
-| `logging.file` | text | empty or an absolute path without spaces | yes |
+| `logging.file` | text | – | read-only (restart-only in the core since PR #8) |
 | `server.ip`, `server.tcp_port`, `server.udp_port` | text | – | read-only |
 | `tunnel.tun_offload`, `tunnel.udp_offload` | switch | – | read-only |
 | `paths.*` | text | – | read-only |

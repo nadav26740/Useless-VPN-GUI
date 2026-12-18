@@ -72,7 +72,7 @@ export function App() {
         {question && <FingerprintPrompt question={question} onDone={() => setQuestion(null)} />}
         {!question && tab === "status" && (
           <StatusTab report={report} runningSince={runningSince.current} reconnect={reconnect} startup={startup}
-            onOpenLog={() => setTab("log")} />
+            onOpenLog={() => setTab("log")} onStartup={changeStartup} />
         )}
         {!question && tab === "settings" && <SettingsTab running={!!report?.status} clientUp={!!report && isUp(report)} startup={startup} onStartup={changeStartup} />}
         {!question && tab === "log" && <LogTab />}

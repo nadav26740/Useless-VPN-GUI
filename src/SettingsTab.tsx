@@ -18,7 +18,7 @@ const ROWS: Row[] = [
   { key: "tunnel.udp_silent_drop", label: "Drop bad UDP silently", control: "switch" },
   { key: "tunnel.rekey_interval_s", label: "Rekey interval (s)", control: "number", hint: "60–3600" },
   { key: "logging.level", label: "Log level", control: "level" },
-  { key: "logging.file", label: "Log file", control: "text", hint: "Empty = the Log tab" },
+  { key: "logging.file", label: "Log file", control: "fixed", hint: "Empty = the Log tab" },
   { key: "server.ip", label: "Server", control: "fixed" },
   { key: "server.tcp_port", label: "TCP port", control: "fixed" },
   { key: "server.udp_port", label: "UDP port", control: "fixed" },
@@ -116,7 +116,7 @@ export function SettingsTab({ running, clientUp, startup, onStartup }: {
           <SettingRow key={row.key} row={row} value={values[row.key]} onChange={(value) => change(row.key, value)} />
         ))}
       </div>
-      {running && <p className="muted small">Ports, paths and offloads: edit {startup.config}, then reconnect.</p>}
+      {running && <p className="muted small">Log file, ports, paths and offloads: edit {startup.config}, then reconnect.</p>}
     </section>
   );
 }

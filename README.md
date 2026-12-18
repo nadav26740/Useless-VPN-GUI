@@ -125,7 +125,7 @@ The GUI runs on Linux only, and you build it from source for now.
 
 ### Prerequisites
 
-* The [Useless VPN](https://github.com/nadav26740/Useless-VPN) client installed: `vpn-client` and `vpnctl` in `/usr/local/bin`. For the fingerprint question and settings without sudo, it needs the `paths.control_socket_group` setting (core branch `feat/control-socket-group`).
+* The [Useless VPN](https://github.com/nadav26740/Useless-VPN) client installed: `vpn-client` and `vpnctl` in `/usr/local/bin`. For the fingerprint question and settings without sudo, it needs the `paths.control_socket_group` setting, and to connect without a password, the core's polkit rule (both in the core's `main` branch).
 * polkit's `pkexec` (`/usr/bin/pkexec`), which every desktop install has
 * Rust (stable) and Node 22
 * The Tauri system libraries
@@ -155,10 +155,23 @@ On GNOME, the tray icon also needs the AppIndicator extension (Ubuntu has it on 
    They are written to `src-tauri/target/release/bundle/`.
 4. Install the `.deb`
    ```sh
-   sudo apt install ./src-tauri/target/release/bundle/deb/useless-vpn_0.1.0_amd64.deb
+   sudo apt install ./src-tauri/target/release/bundle/deb/useless-vpn_0.2.5_amd64.deb
    ```
 
 To run it from the source tree instead, use `npm run tauri dev`.
+
+#### AppImage
+
+To build only the AppImage, for distributions without `apt`:
+```sh
+npm run tauri build -- --bundles appimage
+```
+The build downloads Tauri's AppImage tools on the first run, so it needs internet access. The file is written to `src-tauri/target/release/bundle/appimage/`. Make it executable and run it:
+```sh
+chmod +x src-tauri/target/release/bundle/appimage/useless-vpn_0.2.5_amd64.AppImage
+./src-tauri/target/release/bundle/appimage/useless-vpn_0.2.5_amd64.AppImage
+```
+Running an AppImage needs FUSE 2: on Ubuntu 24.04 `sudo apt install libfuse2t64`, on older releases `libfuse2`. The AppImage holds only the GUI. The client, the `vpnusers` group and the polkit rule come from the core install, as above.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -180,11 +193,13 @@ Members of `vpnusers` can disconnect the VPN, change its settings and accept a n
 
 **If you have no client config yet**, open the **Import** tab and choose the `.bundle` file your admin sent you. It asks for the admin password once.
 
+**Several servers?** Put one config file per server in `/etc/vpnclient`, such as `home.conf` and `work.conf`. The button at the top right of the **Status** tab lists them; pick one before you connect. Only `client.conf` connects without a password through the polkit rule.
+
 **Connect.** On the **Status** tab, check the server IP and ports under the Connect button, then press **Connect** and enter the admin password. If you changed the fields, the window first saves them to the config file, which asks for the password once more.
 
 The first time you connect to a server, the window asks you to compare its fingerprint. Press **They match** only if every character matches the one your admin sent.
 
-**While connected**, the Status tab shows the transport, uptime, tunnel address and packets per second. The **Settings** tab changes the client's live settings, and the **Log** tab shows its output.
+**While connected**, the Status tab shows the transport, uptime, tunnel address and traffic in Gb/s, Mb/s, Kb/s or b/s. The **Settings** tab changes the client's live settings, and the **Log** tab shows its output.
 
 **Disconnect** with the button or the tray menu. **Quit** in the tray menu disconnects first, then closes the GUI.
 
@@ -220,10 +235,10 @@ _For more, see the design documents:_
     - [x] Status, Settings, Log and Import tabs, fingerprint question, tray icon
     - [x] Startup options and server fields
 - [ ] CI: build, test and clippy on every push
-- [ ] Core changes CC2, CC5 and CC7
-    - [ ] polkit rule, so Connect needs no password for `vpnusers`
-    - [ ] `vpnctl status` reports bytes and the connect time
-    - [ ] `vpnctl --format=json`
+- [x] Core changes CC2, CC5 and CC7
+    - [x] polkit rule, so Connect needs no password for `vpnusers`
+    - [x] `vpnctl status` reports bytes and the connect time
+    - [x] `vpnctl --format=json`
 - [ ] `.deb` package with the polkit rule
 - [ ] Manual test on GNOME and KDE, and measured start-up time and memory
 
@@ -245,12 +260,13 @@ Contributions are welcome. If you have a suggestion that would make this better,
 5. Push to the Branch (`git push origin feature/AmazingFeature`)
 6. Open a Pull Request
 
-Before you open a pull request, check that the tests, the build and clippy pass:
+Before you open a pull request, check that the formatting, the tests, the build and clippy pass:
 
 ```sh
 npm test
 npm run build
 cd src-tauri
+cargo fmt --check
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```

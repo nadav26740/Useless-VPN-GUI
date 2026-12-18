@@ -16,6 +16,8 @@ export interface Status {
   tx_packets: number;
   dropped: number;
   reconnects: number;
+  rx_bytes: number;
+  tx_bytes: number;
 }
 
 export type VpnctlError =
@@ -140,6 +142,8 @@ export const api = {
   connect: (server: Server | null, debugLogging: boolean, config: string) =>
     invoke<void>("connect", { server, debugLogging, config }),
   readServer: (config: string) => invoke<Server>("read_server", { config }),
+  /** The `*.conf` files in /etc/vpnclient, as absolute paths. */
+  listProfiles: () => invoke<string[]>("list_profiles"),
   disconnect: () => invoke<void>("disconnect"),
   answerFingerprint: (accept: boolean) => invoke<void>("answer_fingerprint", { accept }),
   getSetting: (key: string) => invoke<string>("get_setting", { key }),

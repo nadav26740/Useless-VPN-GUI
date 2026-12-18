@@ -110,6 +110,18 @@ pub async fn read_server(config: String) -> Result<Server, VpnctlError> {
     conf::read_server(&config).await
 }
 
+/// Lists the profiles in `/etc/vpnclient` for the profile menu (owner, 2026-12-18).
+///
+/// # Returns
+/// The absolute paths of its `*.conf` files, sorted.
+///
+/// # Errors
+/// [`VpnctlError::Refused`] when the folder can't be listed.
+#[tauri::command]
+pub async fn list_profiles() -> Result<Vec<String>, VpnctlError> {
+    conf::list_profiles(conf::PROFILE_DIR).await
+}
+
 /// Stops the client ([REQ-006], [REQ-007]).
 ///
 /// # Arguments

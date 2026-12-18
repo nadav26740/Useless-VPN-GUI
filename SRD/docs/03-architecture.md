@@ -21,7 +21,7 @@ One crate (G21), kept small on purpose (G23).
 |---|---|
 | `src-tauri/src/vpnctl.rs` | Runs vpnctl (5 s timeout, 30 s for `set tunnel.udp_enabled`), maps exit codes to `VpnctlError`, parses `status` and `get` (§3). Unit tests |
 | `src-tauri/src/client.rs` | Starts `pkexec vpn-client`, keeps its output (1000 lines), records how it exited and why (the text after `stopped: `, or its last line). Finds any other running `vpn-client` in `/proc`, so Connect never starts a second one. Unit tests |
-| `src-tauri/src/conf.rs` | Reads the `[server]` section of `client.conf`; writes changed values through `pkexec tee` (G24). Unit tests |
+| `src-tauri/src/conf.rs` | Reads the `[server]` section of `client.conf`; writes changed values through `pkexec tee` (G24); lists the profiles (G3). Unit tests |
 | `src-tauri/src/commands.rs` | The commands of §5. Each runs one CLI program, with arguments as a vector, never a shell. Checks setting keys against the lists of `04` §4 |
 | `src-tauri/src/monitor.rs` | Polls `vpnctl status` every 2 s or when woken, emits `status`; keeps one `vpnctl watch` child while the client runs and emits each line |
 | `src-tauri/src/tray.rs` | Tray icon, tooltip and menu (Open, Connect/Disconnect, Quit; Quit disconnects the GUI's child first) |
@@ -48,7 +48,7 @@ What the GUI parses. Taken from `cli/vpnctl/control.cpp` and `cli/common/line_cl
 
 | Call | stdout on success | Parsed into |
 |---|---|---|
-| `vpnctl status` | One `key=value` per line: `state`, `transport`, `tun_ip`, `tun_ip6`, `server`, `rx_packets`, `tx_packets`, `dropped`, `reconnects` | `Status`. A missing key or a non-number counter is `Broken`. Unknown extra keys are ignored, so a later core may add `rx_bytes` (A-003) |
+| `vpnctl status` | One `key=value` per line: `state`, `transport`, `tun_ip`, `tun_ip6`, `server`, `rx_packets`, `tx_packets`, `dropped`, `reconnects`, `rx_bytes`, `tx_bytes` (CC5), `since` | `Status` (without `since`). A missing key or a non-number counter is `Broken`. Unknown extra keys are ignored, so a later core may add `rx_bytes` (A-003) |
 | `vpnctl get <key>` | `<key>=<value>` | The value. The key must equal the one asked |
 | `vpnctl set <key> <value>` | nothing | `()` |
 | `vpnctl disconnect` | nothing | `()` |
@@ -86,6 +86,7 @@ Only these are exposed (capability file, [NFR-009]). Errors are `{ kind: "refuse
 | `status` | – | `vpnctl status` | `Status` |
 | `connect` | `server` or `null`, `debugLogging`, `config` | `pkexec tee /etc/vpnclient/client.conf` when the server fields changed, then `pkexec vpn-client -c <config> [-v]` (returns once spawned; `<config>` from Settings, default `/etc/vpnclient/client.conf`) | – |
 | `read_server` | `config` | reads the chosen config file | `{ ip, tcp_port, udp_port }` |
+| `list_profiles` | – | lists `/etc/vpnclient` (names only, no file is opened) | the `*.conf` paths, sorted (G3) |
 | `disconnect` | – | `vpnctl disconnect`, or `pkexec kill -TERM <pid>` when vpnctl can't reach the client (socket not up, or no access) and a `vpn-client` process runs | – |
 | `logs` | – | – | the child's output so far, oldest first |
 | `answer_fingerprint` | `accept` | `vpnctl fingerprint accept\|reject` | – |

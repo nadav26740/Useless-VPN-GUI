@@ -45,6 +45,7 @@ fn main() {
             commands::set_setting,
             commands::logs,
             commands::read_server,
+            commands::list_profiles,
             commands::pick_bundle,
             commands::import_bundle,
         ])
