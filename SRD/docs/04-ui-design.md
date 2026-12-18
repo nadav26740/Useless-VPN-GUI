@@ -16,7 +16,7 @@ Mockups: https://claude.ai/artifact/6sjSAB5pBFk1gLXv8oPiRs (artboards A1 and A2)
 | Status ring | 120 px circle with a shield icon. Colour, icon and words per state (§5) |
 | Status line | e.g. `over UDP · for 42 min · 10.8.0.2/24` |
 | Main button | Connect, or Disconnect, full width, 48 px high |
-| Traffic card | Packets per second, a 60 s sparkline of rx and tx, then IPv6, dropped, reconnects |
+| Traffic card | Title "Traffic", rx and tx bit rates (`4.2 Mb/s`, [REQ-011]), a 60 s sparkline of them, then IPv6, dropped, reconnects |
 | Quick switches | Kill switch (`tunnel.kill_switch`), Fast path UDP (`tunnel.udp_enabled`) |
 
 ## 3. Tray

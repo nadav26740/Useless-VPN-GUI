@@ -184,7 +184,7 @@ Members of `vpnusers` can disconnect the VPN, change its settings and accept a n
 
 The first time you connect to a server, the window asks you to compare its fingerprint. Press **They match** only if every character matches the one your admin sent.
 
-**While connected**, the Status tab shows the transport, uptime, tunnel address and packets per second. The **Settings** tab changes the client's live settings, and the **Log** tab shows its output.
+**While connected**, the Status tab shows the transport, uptime, tunnel address and traffic in Gb/s, Mb/s, Kb/s or b/s. The **Settings** tab changes the client's live settings, and the **Log** tab shows its output.
 
 **Disconnect** with the button or the tray menu. **Quit** in the tray menu disconnects first, then closes the GUI.
 
@@ -220,10 +220,10 @@ _For more, see the design documents:_
     - [x] Status, Settings, Log and Import tabs, fingerprint question, tray icon
     - [x] Startup options and server fields
 - [ ] CI: build, test and clippy on every push
-- [ ] Core changes CC2, CC5 and CC7
-    - [ ] polkit rule, so Connect needs no password for `vpnusers`
-    - [ ] `vpnctl status` reports bytes and the connect time
-    - [ ] `vpnctl --format=json`
+- [x] Core changes CC2, CC5 and CC7
+    - [x] polkit rule, so Connect needs no password for `vpnusers`
+    - [x] `vpnctl status` reports bytes and the connect time
+    - [x] `vpnctl --format=json`
 - [ ] `.deb` package with the polkit rule
 - [ ] Manual test on GNOME and KDE, and measured start-up time and memory
 

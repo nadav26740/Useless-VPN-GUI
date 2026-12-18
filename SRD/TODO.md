@@ -12,7 +12,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 
 ## Stage 1: core changes (in `useless-vpn`)
 - [x] 1 CC1 `paths.control_socket_group`, socket `0660 root:<group>`, docs and threat model (core PR #3, merged)
-- [ ] 2 CC2 polkit rule for `pkexec vpn-client`, CC5 `status` bytes and `since`, CC7 `vpnctl --format=json`
+- [x] 2 CC2 polkit rule for `pkexec vpn-client`, CC5 `status` bytes and `since`, CC7 `vpnctl --format=json` (core PR #8, merged), 2026-12-18
 
 ## Stage 2: the app
 - [x] 3 Tauri 2 + React 19 + Vite + TS project, capability file with only the commands of `03` §5, CSP, 2026-12-17
@@ -23,7 +23,8 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [x] 7b Server IP and port fields under Connect, written with `pkexec tee` (G24), 2026-12-17
 - [x] 7 Frontend as mockup A1: Status (text in the circle, failure box, traffic, quick switches), Settings, Log, Import, fingerprint question, 2026-12-17
 - [ ] 8 CI: build, test and clippy for `src-tauri` and the frontend
-- [ ] 8b Use CC5 (bytes per second, real uptime) and CC7 (`--format=json` with `serde_json`, one `get` for all settings) once they land in the core
+- [x] 7d Traffic card in bits per second from CC5 `rx_bytes` and `tx_bytes` (REQ-011), 2026-12-18
+- [ ] 8b Use CC5 `since` (real uptime) and CC7 (`--format=json` with `serde_json`, one `get` for all settings) once they land in the core
 
 ## Stage 3: packaging
 - [ ] 9 `.deb` with polkit rule, tmpfiles entry, postinst

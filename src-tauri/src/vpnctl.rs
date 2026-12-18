@@ -49,6 +49,9 @@ pub struct Status {
     pub tx_packets: u64,
     pub dropped: u64,
     pub reconnects: u64,
+    /// IP bytes received and sent since the client started (core CC5).
+    pub rx_bytes: u64,
+    pub tx_bytes: u64,
 }
 
 /// Gives the vpnctl binary to run.
@@ -170,6 +173,8 @@ pub fn parse_status(stdout: &str) -> Result<Status, VpnctlError> {
         tx_packets: counter("tx_packets")?,
         dropped: counter("dropped")?,
         reconnects: counter("reconnects")?,
+        rx_bytes: counter("rx_bytes")?,
+        tx_bytes: counter("tx_bytes")?,
     })
 }
 
@@ -209,7 +214,8 @@ mod tests {
     use super::*;
 
     const RUNNING: &str = "state=RUNNING\ntransport=udp\ntun_ip=10.8.0.2/24\ntun_ip6=none\n\
-        server=203.0.113.10\nrx_packets=812\ntx_packets=790\ndropped=0\nreconnects=0\n";
+        server=203.0.113.10\nrx_packets=812\ntx_packets=790\ndropped=0\nreconnects=0\n\
+        rx_bytes=1200000\ntx_bytes=98000\nsince=2026-12-18T09:30:05Z\n";
 
     #[test]
     fn exit_codes() {
@@ -260,6 +266,8 @@ mod tests {
                 tx_packets: 790,
                 dropped: 0,
                 reconnects: 0,
+                rx_bytes: 1_200_000,
+                tx_bytes: 98_000,
             })
         );
     }
@@ -269,7 +277,8 @@ mod tests {
         assert!(parse_status("garbage").is_err());
         assert!(parse_status("state=RUNNING").is_err());
         assert!(parse_status(&RUNNING.replace("dropped=0", "dropped=-1")).is_err());
-        assert!(parse_status(&format!("{RUNNING}rx_bytes=5\n")).is_ok());
+        assert!(parse_status(&RUNNING.replace("tx_bytes=98000\n", "")).is_err());
+        assert!(parse_status(&format!("{RUNNING}later_key=5\n")).is_ok());
     }
 
     #[test]

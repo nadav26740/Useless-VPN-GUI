@@ -55,6 +55,6 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | Server admin GUI | Deferred (G1) |
 | Several profiles or servers | Deferred (G3) |
 | Making a key without a bundle (`vpnctl keygen`) in the GUI | Deferred. The bundle is the normal way (core S14) |
-| Byte counters and uptime | Core change CC5 approved (owner, 2026-12-18). Until it lands the GUI shows packets and derives "connected for" from events (A-003) |
+| Byte counters and uptime | Core change CC5 is in the core (2026-12-18). The traffic card shows bits per second from the byte counters; "connected for" still comes from events until the GUI reads `since` (A-003) |
 | Events tab, desktop notifications, start at login, single instance | Dropped for size (G23). The Log tab shows the client's own output |
 | Translations | Deferred. Strings are kept in one file so they can be added later |

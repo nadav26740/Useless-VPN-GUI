@@ -48,7 +48,7 @@ What the GUI parses. Taken from `cli/vpnctl/control.cpp` and `cli/common/line_cl
 
 | Call | stdout on success | Parsed into |
 |---|---|---|
-| `vpnctl status` | One `key=value` per line: `state`, `transport`, `tun_ip`, `tun_ip6`, `server`, `rx_packets`, `tx_packets`, `dropped`, `reconnects` | `Status`. A missing key or a non-number counter is `Broken`. Unknown extra keys are ignored, so a later core may add `rx_bytes` (A-003) |
+| `vpnctl status` | One `key=value` per line: `state`, `transport`, `tun_ip`, `tun_ip6`, `server`, `rx_packets`, `tx_packets`, `dropped`, `reconnects`, `rx_bytes`, `tx_bytes` (CC5), `since` | `Status` (without `since`). A missing key or a non-number counter is `Broken`. Unknown extra keys are ignored, so a later core may add `rx_bytes` (A-003) |
 | `vpnctl get <key>` | `<key>=<value>` | The value. The key must equal the one asked |
 | `vpnctl set <key> <value>` | nothing | `()` |
 | `vpnctl disconnect` | nothing | `()` |

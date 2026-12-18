@@ -16,6 +16,8 @@ export interface Status {
   tx_packets: number;
   dropped: number;
   reconnects: number;
+  rx_bytes: number;
+  tx_bytes: number;
 }
 
 export type VpnctlError =

@@ -90,15 +90,15 @@ As a user, I want to see at a glance whether the tunnel is up and how it is doin
 
 **Happy Path**
 1. The user opens the window, or looks at the tray icon.
-2. The GUI shows the state, transport, IPv4 and IPv6 tunnel addresses, server, received and sent packets per second, dropped packets and reconnects ([REQ-010]–[REQ-013]).
+2. The GUI shows the state, transport, IPv4 and IPv6 tunnel addresses, server, received and sent bit rates, dropped packets and reconnects ([REQ-010]–[REQ-013]).
 
 **Exception Path E1: vpnctl missing or broken.** vpnctl isn't found, or its output doesn't parse. The GUI SHALL show a blocking error naming the problem. See [REQ-014].
 **Exception Path E2: permission denied.** vpnctl exits with code 2 and says permission denied while the unit is active. The GUI SHALL explain that the user must be in `vpnusers` and log in again. See [REQ-015].
 
 | ID | Requirement | Traces to | Verification |
 |---|---|---|---|
-| [REQ-010] | The GUI SHALL show every field of `vpnctl status`: state, transport, tun_ip, tun_ip6, server, rx_packets, tx_packets, dropped and reconnects. | [US-003] | Test |
-| [REQ-011] | The GUI SHALL show received and sent packets per second, computed from the difference between two status polls. | [US-003] | Test |
+| [REQ-010] | The GUI SHALL show every field of `vpnctl status`: state, transport, tun_ip, tun_ip6, server, rx_packets, tx_packets, dropped, reconnects, rx_bytes and tx_bytes. | [US-003] | Test |
+| [REQ-011] | The GUI SHALL show received and sent bits per second, computed from the `rx_bytes` and `tx_bytes` difference between two status polls, in the largest unit of Gb/s, Mb/s, Kb/s and b/s that fits (1 K = 1000; owner, 2026-12-18). | [US-003] | Test |
 | [REQ-012] | The GUI SHALL show how long the client has been in `RUNNING`, counted from the `state RUNNING` event or, when the GUI started later, from the first poll that saw `RUNNING`. | [US-003] | Test |
 | [REQ-013] | The tray icon SHALL show one of five images: off, connecting (`STARTING`, `STARTUP`, `CONNECTING`, `NETWORK_SETUP`), connected, reconnecting, attention (`FINGERPRINT`, `FAILED`). | [US-003] | Demonstration |
 | [REQ-014] | The GUI SHALL show a blocking error naming the binary path or the unparsed line when vpnctl is missing or prints output that doesn't match `03` §3. | [US-003] | Test |

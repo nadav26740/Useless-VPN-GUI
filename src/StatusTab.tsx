@@ -18,7 +18,7 @@ const TONE_ICON: Record<Tone, IconName> = { off: "shield", ok: "shieldCheck", bu
 const NO_SOCKET_ACCESS =
   "Can't reach its control socket, so a question about the server's key can't show. Set control_socket_group = vpnusers under [paths] in client.conf and join that group (needs the CC1 client), or for now run: sudo chmod 666 /run/vpnclient/control.sock";
 
-/** Packet-rate samples kept for the sparkline (one per status report, about a minute). */
+/** Bit-rate samples kept for the sparkline (one per status report, about a minute). */
 const HISTORY = 30;
 
 /** Advice for the failure messages the client prints (core `supervisor.cpp`, SRD 04 §5). */
@@ -90,9 +90,9 @@ function minutes(ms: number): string {
 }
 
 /**
- * Goal: packets per second from two status reports.
+ * Goal: bits per second from two status reports (REQ-011).
  * Receives: previous and current samples with their times.
- * Returns: [rx, tx] per second, or null when there is no earlier sample or a counter went down.
+ * Returns: [rx, tx] bits per second, or null when there is no earlier sample or a counter went down.
  * Failure cases: none.
  */
 export function rates(
@@ -101,9 +101,23 @@ export function rates(
 ): [number, number] | null {
   if (!previous || current.at <= previous.at) return null;
   const seconds = (current.at - previous.at) / 1000;
-  const rx = current.status.rx_packets - previous.status.rx_packets;
-  const tx = current.status.tx_packets - previous.status.tx_packets;
-  return rx < 0 || tx < 0 ? null : [Math.round(rx / seconds), Math.round(tx / seconds)];
+  const rx = current.status.rx_bytes - previous.status.rx_bytes;
+  const tx = current.status.tx_bytes - previous.status.tx_bytes;
+  return rx < 0 || tx < 0 ? null : [Math.round((rx * 8) / seconds), Math.round((tx * 8) / seconds)];
+}
+
+const RATE_UNITS: [number, string][] = [[1e9, "Gb/s"], [1e6, "Mb/s"], [1e3, "Kb/s"]];
+
+/**
+ * Goal: a bit rate in the largest unit that fits: Gb/s, Mb/s, Kb/s or b/s (1 K = 1000).
+ * Receives: bits — bits per second, 0 or more.
+ * Returns: the text, with one decimal below 10 and none from 10 up, such as "4.2 Mb/s" or "850 b/s".
+ * Failure cases: none.
+ */
+export function formatRate(bits: number): string {
+  const [size, unit] = RATE_UNITS.find(([size]) => bits >= size) ?? [1, "b/s"];
+  const value = bits / size;
+  return `${size > 1 && value < 10 ? value.toFixed(1) : Math.round(value)} ${unit}`;
 }
 
 /**
@@ -210,7 +224,7 @@ export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog 
 }
 
 /**
- * Goal: the traffic card: packets per second with a sparkline, IPv6, dropped and reconnects.
+ * Goal: the traffic card: bit rates with a sparkline, IPv6, dropped and reconnects.
  * Receives: status — the latest status; a new object per report.
  * Returns: the card.
  * Failure cases: none; the rate shows "…" until two reports arrived.
@@ -230,8 +244,8 @@ function Traffic({ status }: { status: Status }) {
   return (
     <div className="card">
       <div className="card-head">
-        <span>Packets per second</span>
-        <span className="mono">{current ? `rx ${current[0]} · tx ${current[1]}` : "…"}</span>
+        <span>Traffic</span>
+        <span className="mono">{current ? `rx ${formatRate(current[0])} · tx ${formatRate(current[1])}` : "…"}</span>
       </div>
       <Sparkline history={history} />
       <dl className="numbers">
@@ -244,7 +258,7 @@ function Traffic({ status }: { status: Status }) {
 }
 
 /**
- * Goal: two lines (received, sent) of the recent packet rates.
+ * Goal: two lines (received, sent) of the recent bit rates.
  * Receives: history — [rx, tx] samples, oldest first.
  * Returns: an SVG, scaled to the highest value.
  * Failure cases: none; fewer than two samples draw nothing.
@@ -259,7 +273,7 @@ function Sparkline({ history }: { history: [number, number][] }) {
       .join(" ");
   return (
     <svg className="sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img"
-      aria-label="Packets per second over the last minute">
+      aria-label="Traffic over the last minute">
       {history.length > 1 && <polyline className="rx" points={points(0)} />}
       {history.length > 1 && <polyline className="tx" points={points(1)} />}
     </svg>
