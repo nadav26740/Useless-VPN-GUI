@@ -72,4 +72,6 @@ The `.deb` installs, besides the app:
 - `/usr/share/polkit-1/rules.d/50-useless-vpn.rules` (CC2),
 - `postinst`: `groupadd --system vpnusers` if missing, and a note to add users with `usermod -aG vpnusers <user>` and log in again.
 
-It depends on the core package (vpnctl and vpn-client). Its `vpn-client.service` must stay disabled: the GUI runs the client itself, and two clients would fight over the socket and the tun device.
+Pushing a tag `v<version>` runs `.github/workflows/release.yml`: it builds the AppImage on Ubuntu 22.04 and attaches it to that tag's GitHub release. The tag must match the version in `tauri.conf.json`.
+
+The `.deb` depends on the core package (vpnctl and vpn-client). Its `vpn-client.service` must stay disabled: the GUI runs the client itself, and two clients would fight over the socket and the tun device.

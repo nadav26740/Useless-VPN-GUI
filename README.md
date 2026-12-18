@@ -162,7 +162,7 @@ To run it from the source tree instead, use `npm run tauri dev`.
 
 #### AppImage
 
-To build only the AppImage, for distributions without `apt`:
+Every release on the [Releases page](https://github.com/nadav26740/Useless-VPN-GUI/releases) has a ready-built AppImage. To build it yourself, for distributions without `apt`:
 ```sh
 npm run tauri build -- --bundles appimage
 ```
