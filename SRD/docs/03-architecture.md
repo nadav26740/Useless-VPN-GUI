@@ -34,7 +34,7 @@ One crate (G21), kept small on purpose (G23).
 
 ## 3. The vpnctl output contract
 
-What the GUI parses. Taken from `cli/vpnctl/control.cpp` and `cli/common/line_client.cpp` in the core at the time of writing. If the core changes any of it, this table and `vpnctl::parse` change in the same release (A-002).
+What the GUI parses. Taken from `cli/vpnctl/control.cpp` and `cli/common/line_client.cpp` in the core at the time of writing. If the core changes any of it, this table and `vpnctl::parse` change in the same release. Once CC7 lands, the GUI runs vpnctl with `--format=json`, reads each answer with `serde_json`, and reads all settings with one `vpnctl get`; the format is in `05` "CC7 output format" (G26).
 
 ### Exit codes
 

@@ -7,12 +7,12 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [x] 0b Layout A chosen from mockups A/B/C, frontend React 19 + TS (G5, G15), 2026-12-17
 - [x] 0e Cut down to a small GUI over the CLI (G23), 2026-12-17
 - [x] 0f Client runs as a child of the GUI through pkexec, no systemd (G12); Log tab; dark theme only (G18), 2026-12-17
-- [ ] 0c Owner reviews the SRD and closes A-001 to A-007 in `02-requirements.md` §6
-- [ ] 0d Owner approves CC2, CC4 and CC6 in the core repo (`05-core-changes.md`); CC1 approved and built 2026-12-17
+- [x] 0c Owner reviews the SRD and closes A-001 to A-007 in `02-requirements.md` §6, 2026-12-18
+- [x] 0d Owner approves CC2, CC5 and CC7 (`05-core-changes.md`); CC1, CC4 and CC6 are already in core `main`, 2026-12-18
 
 ## Stage 1: core changes (in `useless-vpn`)
-- [x] 1 CC1 `paths.control_socket_group`, socket `0660 root:<group>`, docs and threat model (core branch `feat/control-socket-group`, 2026-12-17; merge pending)
-- [ ] 2 CC2 polkit rule for `pkexec vpn-client`, CC4 `vpnctl import` creates `--dir`, CC6 socket folder and `SIGPIPE`
+- [x] 1 CC1 `paths.control_socket_group`, socket `0660 root:<group>`, docs and threat model (core PR #3, merged)
+- [ ] 2 CC2 polkit rule for `pkexec vpn-client`, CC5 `status` bytes and `since`, CC7 `vpnctl --format=json`
 
 ## Stage 2: the app
 - [x] 3 Tauri 2 + React 19 + Vite + TS project, capability file with only the commands of `03` §5, CSP, 2026-12-17
@@ -23,9 +23,11 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [x] 7b Server IP and port fields under Connect, written with `pkexec tee` (G24), 2026-12-17
 - [x] 7 Frontend as mockup A1: Status (text in the circle, failure box, traffic, quick switches), Settings, Log, Import, fingerprint question, 2026-12-17
 - [ ] 8 CI: build, test and clippy for `src-tauri` and the frontend
+- [ ] 8b Use CC5 (bytes per second, real uptime) and CC7 (`--format=json` with `serde_json`, one `get` for all settings) once they land in the core
 
 ## Stage 3: packaging
 - [ ] 9 `.deb` with polkit rule, tmpfiles entry, postinst
+- [ ] 9b AppImage (`npm run tauri build -- --bundles appimage`, SCP-008)
 
 ## Stage 4: verification
 - [ ] 10 Manual run against the real core on GNOME (with AppIndicator) and KDE: every user story, happy and exception paths

@@ -31,7 +31,7 @@ Adding anything else needs the owner's approval ([CON-005]). The list was cut on
 
 | Side | Allowed |
 |---|---|
-| Rust | `tauri` (features `tray-icon`, `image-png`), `tauri-plugin-dialog` (file picker, backend only), `tokio`, `serde` |
+| Rust | `tauri` (features `tray-icon`, `image-png`), `tauri-plugin-dialog` (file picker, backend only), `tokio`, `serde`, `serde_json` (for CC7; already built as part of Tauri, owner 2026-12-18) |
 | Frontend | `react`, `react-dom`, `@tauri-apps/api` |
 | Dev only | `vite`, `@vitejs/plugin-react`, `typescript`, `vitest`, `@tauri-apps/cli`, `@types/react`, `@types/react-dom` |
 
@@ -70,6 +70,6 @@ The debug build cache is about 1.5 GB: dependencies are built without debug info
 
 The `.deb` installs, besides the app:
 - `/usr/share/polkit-1/rules.d/50-useless-vpn.rules` (CC2),
-- `postinst`: `groupadd --system vpnusers` if missing, `mkdir -p /etc/vpnclient` (CC4), and a note to add users with `usermod -aG vpnusers <user>` and log in again.
+- `postinst`: `groupadd --system vpnusers` if missing, and a note to add users with `usermod -aG vpnusers <user>` and log in again.
 
 It depends on the core package (vpnctl and vpn-client). Its `vpn-client.service` must stay disabled: the GUI runs the client itself, and two clients would fight over the socket and the tun device.

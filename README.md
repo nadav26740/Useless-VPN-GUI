@@ -220,10 +220,10 @@ _For more, see the design documents:_
     - [x] Status, Settings, Log and Import tabs, fingerprint question, tray icon
     - [x] Startup options and server fields
 - [ ] CI: build, test and clippy on every push
-- [ ] Core changes CC2, CC4 and CC6
+- [ ] Core changes CC2, CC5 and CC7
     - [ ] polkit rule, so Connect needs no password for `vpnusers`
-    - [ ] `vpnctl import` creates `/etc/vpnclient`
-    - [ ] The client ignores `SIGPIPE`
+    - [ ] `vpnctl status` reports bytes and the connect time
+    - [ ] `vpnctl --format=json`
 - [ ] `.deb` package with the polkit rule
 - [ ] Manual test on GNOME and KDE, and measured start-up time and memory
 
