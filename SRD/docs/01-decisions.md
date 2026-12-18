@@ -36,6 +36,7 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | G12 | Start and stop | Connect runs `pkexec /usr/local/bin/vpn-client -c /etc/vpnclient/client.conf` as a child of the GUI, no systemd (owner, 2026-12-17). The child's stdout and stderr are the Log tab; its last line before exit is the failure reason. Disconnect runs `vpnctl disconnect`; when the socket isn't up yet, `pkexec kill -TERM <pid>`. A polkit rule may let `vpnusers` run that one command without a password (CC2) |
 | G13 | Bundle import | `pkexec vpnctl import <bundle> [--force]`. This is the only action that asks for an admin password |
 | G14 | Privileges of the GUI | The GUI never runs as root and holds no key material. It never reads `client_key` |
+| G26 | vpnctl output format | vpnctl gets an option `--format=json` that prints every answer as JSON (core change CC7). Once it lands, the GUI runs vpnctl with it instead of parsing text (owner, 2026-12-18, closes A-002) |
 
 ## Look and behaviour
 
@@ -54,6 +55,6 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | Server admin GUI | Deferred (G1) |
 | Several profiles or servers | Deferred (G3) |
 | Making a key without a bundle (`vpnctl keygen`) in the GUI | Deferred. The bundle is the normal way (core S14) |
-| Byte counters and uptime | Need a core change to `status`. Until then the GUI shows packets and derives "connected for" from events (A-003) |
+| Byte counters and uptime | Core change CC5 approved (owner, 2026-12-18). Until it lands the GUI shows packets and derives "connected for" from events (A-003) |
 | Events tab, desktop notifications, start at login, single instance | Dropped for size (G23). The Log tab shows the client's own output |
 | Translations | Deferred. Strings are kept in one file so they can be added later |

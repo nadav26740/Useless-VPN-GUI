@@ -292,10 +292,10 @@ As a user, I want to see what the client did (state changes, transport switches,
 
 | ID | Assumption or open question | Affects | Owner |
 |---|---|---|---|
-| [A-001] | The group is named `vpnusers`. | [REQ-015], CC1, CC2 | Owner |
-| [A-002] | vpnctl's output (`03` §3) becomes a stable interface: the core keeps it, or bumps a version the GUI can check. | [INT-001] | Owner |
-| [A-003] | `status` has no byte counters and no uptime. The GUI shows packets and derives uptime. Adding `rx_bytes`, `tx_bytes` and `since` to `status` is a possible later core change. | [REQ-011], [REQ-012] | Owner |
-| [A-004] | Thresholds proposed by the author, not given by the owner: 1.5 s start, 500 ms event latency, 1% CPU, 200 MB RAM, 15 MB package, 15 s stop timeout, 1000 events, 1 s / 5 s polling. | [NFR-001]–[NFR-005], [REQ-009], [REQ-048] | Owner |
-| [A-005] | Users who aren't in `systemd-journal` or `adm` can't read the client's log lines. Should the package add `vpnusers` to a journal group, or should the client write `logging.file` readable by `vpnusers`? | [REQ-024], [INT-004] | Owner |
-| [A-006] | The unit restarts on failure today (`Restart=on-failure`), so a fatal exit 1 loops. CC3 proposes `RestartPreventExitStatus=1`. | [US-005] | Owner |
-| [A-007] | `vpnctl import` needs `/etc/vpnclient` to exist. CC4 proposes that import creates it. Until then the package creates it. | [US-007] | Owner |
+| [A-001] | The group is named `vpnusers`. Closed 2026-12-18: confirmed. | [REQ-015], CC1, CC2 | Owner |
+| [A-002] | vpnctl's output (`03` §3) becomes a stable interface: the core keeps it, or bumps a version the GUI can check. Closed 2026-12-18: vpnctl gets `--format=json` (CC7, G26). | [INT-001] | Owner |
+| [A-003] | `status` has no byte counters and no uptime. The GUI shows packets and derives uptime. Adding `rx_bytes`, `tx_bytes` and `since` to `status` is a possible later core change. Closed 2026-12-18: CC5 approved; the GUI shows packets until it lands. | [REQ-011], [REQ-012] | Owner |
+| [A-004] | Thresholds proposed by the author, not given by the owner: 1.5 s start, 500 ms event latency, 1% CPU, 200 MB RAM, 15 MB package, 15 s stop timeout, 1000 events, 1 s / 5 s polling. Closed 2026-12-18: accepted, except the 15 s stop timeout ([REQ-009] is withdrawn) and the polling, which is 2 s (G10). | [NFR-001]–[NFR-005], [REQ-009], [REQ-048] | Owner |
+| [A-005] | Users who aren't in `systemd-journal` or `adm` can't read the client's log lines. Should the package add `vpnusers` to a journal group, or should the client write `logging.file` readable by `vpnusers`? Closed 2026-12-18: no longer applies, the Log tab shows the child's own output (G12). | [REQ-024], [INT-004] | Owner |
+| [A-006] | The unit restarts on failure today (`Restart=on-failure`), so a fatal exit 1 loops. CC3 proposes `RestartPreventExitStatus=1`. Closed 2026-12-18: no longer applies, the GUI runs the client itself (G12). | [US-005] | Owner |
+| [A-007] | `vpnctl import` needs `/etc/vpnclient` to exist. CC4 proposes that import creates it. Until then the package creates it. Closed 2026-12-18: CC4 is in the core. | [US-007] | Owner |
