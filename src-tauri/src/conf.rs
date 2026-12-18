@@ -377,7 +377,14 @@ mod tests {
     async fn lists_profiles() {
         let dir = std::env::temp_dir().join(format!("gui-profiles-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("folder.conf")).ok();
-        for name in ["work.conf", "client.conf", "client_key", "known_hosts", "my home.conf", ".conf"] {
+        for name in [
+            "work.conf",
+            "client.conf",
+            "client_key",
+            "known_hosts",
+            "my home.conf",
+            ".conf",
+        ] {
             std::fs::write(dir.join(name), "").ok();
         }
         let root = dir.to_string_lossy().into_owned();
@@ -385,7 +392,10 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
         assert_eq!(
             found,
-            Ok(vec![format!("{root}/client.conf"), format!("{root}/work.conf")])
+            Ok(vec![
+                format!("{root}/client.conf"),
+                format!("{root}/work.conf")
+            ])
         );
         assert!(list_profiles(&root).await.is_err());
     }
