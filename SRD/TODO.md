@@ -27,6 +27,7 @@ Follow the stages in order. Tick a box when its unit is done, built and tested.
 - [x] 7d Traffic card in bits per second from CC5 `rx_bytes` and `tx_bytes` (REQ-011), 2026-12-18
 - [ ] 8b Use CC5 `since` (real uptime) and CC7 (`--format=json` with `serde_json`, one `get` for all settings) once they land in the core
 - [ ] 8c New logo
+- [ ] 8d Name a profile when importing a bundle (today `vpnctl import` always writes `client.conf`)
 
 ## Stage 3: packaging
 - [ ] 9 `.deb` with polkit rule, tmpfiles entry, postinst
