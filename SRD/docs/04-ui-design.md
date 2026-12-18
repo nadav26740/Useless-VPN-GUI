@@ -41,7 +41,7 @@ Menu: `Open useless-vpn` · `Connect` or `Disconnect` · separator · `Quit`. Ic
 | `tunnel.udp_silent_drop` | switch | `true`/`false` | yes |
 | `tunnel.rekey_interval_s` | number | integer 60–3600 | yes |
 | `logging.level` | select | `error`, `warn`, `info`, `debug` | yes |
-| `logging.file` | text | empty or an absolute path without spaces | yes |
+| `logging.file` | text | – | read-only (restart-only in the core since PR #8) |
 | `server.ip`, `server.tcp_port`, `server.udp_port` | text | – | read-only |
 | `tunnel.tun_offload`, `tunnel.udp_offload` | switch | – | read-only |
 | `paths.*` | text | – | read-only |

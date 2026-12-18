@@ -46,7 +46,7 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | G16 | Tray | The tray icon shows the GUI state (off, connecting, connected, reconnecting, attention). Its menu has Open, Connect/Disconnect and Quit, since Tauri gets no tray click events on Linux |
 | G17 | Closing the window | Closing the window hides it. The VPN keeps its state. Quit in the tray menu first disconnects a client the GUI started, because the client writes its log into the GUI and would die on a closed pipe (see CC6); a client started elsewhere is left alone |
 | G18 | Theme | The dark theme of the mockups only, whatever the desktop uses (owner, 2026-12-17: the GUI must look like the mockup) |
-| G19 | Settings that need a restart | `server.*`, `paths.*`, `tunnel.tun_offload` and `tunnel.udp_offload` are shown read-only, with a note that they need an edit of `client.conf` and a restart |
+| G19 | Settings that need a restart | `server.*`, `paths.*`, `logging.file` (owner, 2026-12-18), `tunnel.tun_offload` and `tunnel.udp_offload` are shown read-only, with a note that they need an edit of `client.conf` and a restart |
 
 ## Deferred
 

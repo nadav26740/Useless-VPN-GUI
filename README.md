@@ -125,7 +125,7 @@ The GUI runs on Linux only, and you build it from source for now.
 
 ### Prerequisites
 
-* The [Useless VPN](https://github.com/nadav26740/Useless-VPN) client installed: `vpn-client` and `vpnctl` in `/usr/local/bin`. For the fingerprint question and settings without sudo, it needs the `paths.control_socket_group` setting (core branch `feat/control-socket-group`).
+* The [Useless VPN](https://github.com/nadav26740/Useless-VPN) client installed: `vpn-client` and `vpnctl` in `/usr/local/bin`. For the fingerprint question and settings without sudo, it needs the `paths.control_socket_group` setting, and to connect without a password, the core's polkit rule (both in the core's `main` branch).
 * polkit's `pkexec` (`/usr/bin/pkexec`), which every desktop install has
 * Rust (stable) and Node 22
 * The Tauri system libraries
@@ -159,6 +159,19 @@ On GNOME, the tray icon also needs the AppIndicator extension (Ubuntu has it on 
    ```
 
 To run it from the source tree instead, use `npm run tauri dev`.
+
+#### AppImage
+
+To build only the AppImage, for distributions without `apt`:
+```sh
+npm run tauri build -- --bundles appimage
+```
+The build downloads Tauri's AppImage tools on the first run, so it needs internet access. The file is written to `src-tauri/target/release/bundle/appimage/`. Make it executable and run it:
+```sh
+chmod +x src-tauri/target/release/bundle/appimage/useless-vpn_0.1.0_amd64.AppImage
+./src-tauri/target/release/bundle/appimage/useless-vpn_0.1.0_amd64.AppImage
+```
+Running an AppImage needs FUSE 2: on Ubuntu 24.04 `sudo apt install libfuse2t64`, on older releases `libfuse2`. The AppImage holds only the GUI. The client, the `vpnusers` group and the polkit rule come from the core install, as above.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
