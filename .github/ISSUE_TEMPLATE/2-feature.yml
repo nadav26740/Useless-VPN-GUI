@@ -1,0 +1,27 @@
+name: Feature request
+description: An idea to make the GUI better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The GUI is meant to stay small, so not every good idea fits. Ideas that change how the VPN client
+        itself works belong in the core repo.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard or impossible to do today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should the GUI do? A sketch or screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Other ways you thought of
