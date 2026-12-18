@@ -155,7 +155,7 @@ On GNOME, the tray icon also needs the AppIndicator extension (Ubuntu has it on 
    They are written to `src-tauri/target/release/bundle/`.
 4. Install the `.deb`
    ```sh
-   sudo apt install ./src-tauri/target/release/bundle/deb/useless-vpn_0.1.0_amd64.deb
+   sudo apt install ./src-tauri/target/release/bundle/deb/useless-vpn_0.2.5_amd64.deb
    ```
 
 To run it from the source tree instead, use `npm run tauri dev`.
@@ -168,8 +168,8 @@ npm run tauri build -- --bundles appimage
 ```
 The build downloads Tauri's AppImage tools on the first run, so it needs internet access. The file is written to `src-tauri/target/release/bundle/appimage/`. Make it executable and run it:
 ```sh
-chmod +x src-tauri/target/release/bundle/appimage/useless-vpn_0.1.0_amd64.AppImage
-./src-tauri/target/release/bundle/appimage/useless-vpn_0.1.0_amd64.AppImage
+chmod +x src-tauri/target/release/bundle/appimage/useless-vpn_0.2.5_amd64.AppImage
+./src-tauri/target/release/bundle/appimage/useless-vpn_0.2.5_amd64.AppImage
 ```
 Running an AppImage needs FUSE 2: on Ubuntu 24.04 `sudo apt install libfuse2t64`, on older releases `libfuse2`. The AppImage holds only the GUI. The client, the `vpnusers` group and the polkit rule come from the core install, as above.
 
@@ -192,6 +192,8 @@ sudoedit /etc/vpnclient/client.conf        # under [paths], add one line:
 Members of `vpnusers` can disconnect the VPN, change its settings and accept a new server's key, so add only people who may control this machine's VPN.
 
 **If you have no client config yet**, open the **Import** tab and choose the `.bundle` file your admin sent you. It asks for the admin password once.
+
+**Several servers?** Put one config file per server in `/etc/vpnclient`, such as `home.conf` and `work.conf`. The button at the top right of the **Status** tab lists them; pick one before you connect. Only `client.conf` connects without a password through the polkit rule.
 
 **Connect.** On the **Status** tab, check the server IP and ports under the Connect button, then press **Connect** and enter the admin password. If you changed the fields, the window first saves them to the config file, which asks for the password once more.
 

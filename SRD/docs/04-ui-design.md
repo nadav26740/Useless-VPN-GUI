@@ -12,7 +12,7 @@ Mockups: https://claude.ai/artifact/6sjSAB5pBFk1gLXv8oPiRs (artboards A1 and A2)
 
 | Area | Content |
 |---|---|
-| Header | Server IP (`server` from status, else `server.ip` from `client.conf`) |
+| Header | Server IP (`server` from status), else the profile's path. At the right, the Profiles button: a list of the `*.conf` files in `/etc/vpnclient` by name, without `.conf`, the one in use ticked. Picking one sets the config file (G3, G25). While a client runs, the list is shown but locked, with "In use; disconnect to change the profile" |
 | Status ring | 120 px circle with a shield icon. Colour, icon and words per state (§5) |
 | Status line | e.g. `over UDP · for 42 min · 10.8.0.2/24` |
 | Main button | Connect, or Disconnect, full width, 48 px high |

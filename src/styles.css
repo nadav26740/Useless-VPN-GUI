@@ -47,6 +47,19 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 
 /* Status tab */
 .server-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.profile-menu-wrap { position: relative; }
+.profile-menu {
+  position: absolute; right: 0; top: 50px; z-index: 10; width: 220px; padding: 6px; display: flex; flex-direction: column; gap: 2px;
+  border-radius: 10px; border: 1px solid var(--border-strong); background: var(--raised); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.profile-menu p { padding: 6px 8px; }
+.profile-item {
+  display: flex; justify-content: space-between; align-items: center; padding: 8px; border: 0; border-radius: 8px;
+  background: none; text-align: left; cursor: pointer;
+}
+.profile-item:hover:not(:disabled) { background: var(--surface); }
+.profile-item:disabled { cursor: default; color: var(--muted); }
+.profile-item.current { color: var(--ok); }
 .field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .field .mono { font-size: 15px; }
 .icon-button {

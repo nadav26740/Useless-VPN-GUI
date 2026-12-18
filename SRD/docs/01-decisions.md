@@ -8,7 +8,7 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 |---|---|---|
 | G1 | What the GUI covers | The client only. Server administration (`vpnserverctl`) stays on the command line |
 | G2 | Platform | Linux desktops only (X11 and Wayland), the same distributions the core supports |
-| G3 | One client | The GUI controls the one client of the machine, at the default paths. No profile list, no second server |
+| G3 | One client, several profiles | The GUI controls the one client of the machine. Its profiles are the `*.conf` files in `/etc/vpnclient`: the button at the top right of the Status tab lists them, and picking one sets the config file (`-c`, G25) for the next Connect. Locked while a client runs. Only `client.conf` is covered by the CC2 polkit rule; another profile asks for the password (owner, 2026-12-18; replaces "no profile list") |
 
 ## Technology
 
@@ -53,7 +53,6 @@ Decisions agreed with the project owner on 2026-12-17. Changing one needs the ow
 | Item | Status |
 |---|---|
 | Server admin GUI | Deferred (G1) |
-| Several profiles or servers | Deferred (G3) |
 | Making a key without a bundle (`vpnctl keygen`) in the GUI | Deferred. The bundle is the normal way (core S14) |
 | Byte counters and uptime | Core change CC5 is in the core (2026-12-18). The traffic card shows bits per second from the byte counters; "connected for" still comes from events until the GUI reads `since` (A-003) |
 | Events tab, desktop notifications, start at login, single instance | Dropped for size (G23). The Log tab shows the client's own output |

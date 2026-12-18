@@ -11,6 +11,7 @@ const COMMANDS: &[&str] = &[
     "set_setting",
     "logs",
     "read_server",
+    "list_profiles",
     "pick_bundle",
     "import_bundle",
 ];

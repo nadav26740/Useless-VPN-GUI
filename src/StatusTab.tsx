@@ -124,13 +124,14 @@ export function formatRate(bits: number): string {
  * Goal: the Status tab (mockup A1): server, state circle, main button, failure, traffic, switches.
  * Receives: report — the latest report; runningSince — when RUNNING was first seen;
  *           reconnect — the last reconnect event; startup — the -v and -c options;
- *           onOpenLog — switches to the Log tab.
+ *           onOpenLog — switches to the Log tab; onStartup — called when a profile is picked.
  * Returns: the tab.
  * Failure cases: a refused Connect or Disconnect is shown under the button.
  */
-export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog }: {
+export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog, onStartup }: {
   report: Report | null;
   startup: Startup;
+  onStartup: (startup: Startup) => void;
   runningSince: number | null;
   reconnect: Reconnect | null;
   onOpenLog: () => void;
@@ -187,7 +188,7 @@ export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog 
           <span className="muted small">{status ? "Server" : "Profile"}</span>
           <span className="mono">{status?.server ?? startup.config}</span>
         </div>
-        <button className="icon-button" aria-label="Open the log" onClick={onOpenLog}><Icon name="log" size={20} /></button>
+        <ProfileMenu current={startup.config} locked={up} onPick={(config) => onStartup({ ...startup, config })} />
       </div>
 
       <div className="hero">
@@ -220,6 +221,75 @@ export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog 
       {status && <Traffic status={status} />}
       {status && <QuickSwitches />}
     </section>
+  );
+}
+
+/**
+ * Goal: a profile's name for the menu: the file name without `.conf`.
+ * Receives: path — an absolute path such as /etc/vpnclient/work.conf.
+ * Returns: the name, such as "work".
+ * Failure cases: none.
+ */
+export function profileName(path: string): string {
+  return (path.split("/").pop() ?? path).replace(/\.conf$/, "");
+}
+
+/**
+ * Goal: the button at the top right and its list of profiles, the *.conf files in /etc/vpnclient
+ *       (owner, 2026-12-18). Picking one sets the config file (-c) used at the next Connect (G25).
+ * Receives: current — the config file in use; locked — a client runs, so the profile can't change;
+ *           onPick — called with the chosen path.
+ * Returns: the button, and the list below it while open.
+ * Failure cases: a folder that can't be listed, or one with no profiles, is said in the list.
+ */
+function ProfileMenu({ current, locked, onPick }: { current: string; locked: boolean; onPick: (path: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [profiles, setProfiles] = useState<string[] | null>(null);
+  const [problem, setProblem] = useState("");
+  const wrap = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: MouseEvent) => {
+      if (!wrap.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", closeOutside);
+    return () => document.removeEventListener("mousedown", closeOutside);
+  }, [open]);
+
+  const toggle = () => {
+    if (open) return setOpen(false);
+    setOpen(true);
+    setProblem("");
+    api.listProfiles().then(setProfiles).catch((error) => setProblem(errorText(error)));
+  };
+  const pick = (path: string) => {
+    setOpen(false);
+    if (path !== current) onPick(path);
+  };
+
+  return (
+    <div className="profile-menu-wrap" ref={wrap}
+      onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
+      <button className="icon-button" aria-label="Profiles" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+        <Icon name="profiles" size={20} />
+      </button>
+      {open && (
+        <div className="profile-menu" role="menu">
+          {problem && <p className="problem small">{problem}</p>}
+          {!problem && !profiles && <p className="muted small">Loading…</p>}
+          {!problem && profiles?.length === 0 && <p className="muted small">No .conf files in /etc/vpnclient</p>}
+          {profiles?.map((path) => (
+            <button key={path} role="menuitemradio" aria-checked={path === current} disabled={locked}
+              className={path === current ? "profile-item current" : "profile-item"} onClick={() => pick(path)}>
+              <span>{profileName(path)}</span>
+              {path === current && <Icon name="check" size={16} />}
+            </button>
+          ))}
+          {locked && <p className="muted small">In use; disconnect to change the profile</p>}
+        </div>
+      )}
+    </div>
   );
 }
 

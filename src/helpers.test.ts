@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from "vitest";
 import { errorText, parseFingerprint, parseReconnect, type Report, type Status } from "./api";
-import { describe, formatRate, hintFor, rates } from "./StatusTab";
+import { describe, formatRate, hintFor, profileName, rates } from "./StatusTab";
 import { grouped } from "./FingerprintPrompt";
 
 const running: Status = {
@@ -79,5 +79,12 @@ group("text helpers", () => {
   });
   it("groups fingerprints by four", () => {
     expect(grouped("SHA256:q83vEkL2u0")).toBe("q83v EkL2 u0");
+  });
+});
+
+group("profiles", () => {
+  it("names a profile by its file", () => {
+    expect(profileName("/etc/vpnclient/client.conf")).toBe("client");
+    expect(profileName("/etc/vpnclient/work.conf")).toBe("work");
   });
 });

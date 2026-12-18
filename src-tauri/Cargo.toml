@@ -1,6 +1,6 @@
 [package]
 name = "useless-vpn-gui"
-version = "0.1.0"
+version = "0.2.5"
 description = "A small desktop GUI for the useless-vpn client"
 edition = "2021"
 license = "Apache-2.0"

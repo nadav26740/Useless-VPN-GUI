@@ -15,6 +15,9 @@ use crate::vpnctl::VpnctlError;
 
 /// The config file when the Settings tab names no other (`vpn-client -c`).
 pub const DEFAULT_CONF: &str = "/etc/vpnclient/client.conf";
+/// Where the profiles are: every `*.conf` file in it (owner, 2026-12-18).
+pub const PROFILE_DIR: &str = "/etc/vpnclient";
+const PROFILE_SUFFIX: &str = ".conf";
 /// Linux's longest path.
 const MAX_PATH_BYTES: usize = 4096;
 const TEE: &str = "/usr/bin/tee";
@@ -80,6 +83,36 @@ pub async fn check_path(path: &str) -> Result<(), VpnctlError> {
         Ok(_) => Err(refused(&format!("{path} is not a file"))),
         Err(error) => Err(refused(&format!("can't use {path}: {error}"))),
     }
+}
+
+/// Lists the profiles: the `*.conf` files of a folder, by name only. Their contents, and the key
+/// files next to them, are never opened (G14).
+///
+/// # Arguments
+/// * `dir` - The folder, normally [`PROFILE_DIR`].
+///
+/// # Returns
+/// The absolute paths, sorted. Names with spaces or control characters are left out, since
+/// [`check_path`] would refuse them.
+///
+/// # Errors
+/// [`VpnctlError::Refused`] when the folder can't be listed.
+pub async fn list_profiles(dir: &str) -> Result<Vec<String>, VpnctlError> {
+    let cant = |error: std::io::Error| refused(&format!("can't list {dir}: {error}"));
+    let mut entries = tokio::fs::read_dir(dir).await.map_err(cant)?;
+    let mut profiles = Vec::new();
+    while let Some(entry) = entries.next_entry().await.map_err(cant)? {
+        let path = entry.path().to_string_lossy().into_owned();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let usable = name.ends_with(PROFILE_SUFFIX)
+            && name.len() > PROFILE_SUFFIX.len()
+            && !name.chars().any(|c| c.is_whitespace() || c.is_control());
+        if usable && check_path(&path).await.is_ok() {
+            profiles.push(path);
+        }
+    }
+    profiles.sort();
+    Ok(profiles)
 }
 
 /// Reads the server address from a config file.
@@ -338,6 +371,23 @@ mod tests {
         assert!(check_path("/tmp").await.is_err());
         std::fs::remove_file(&file).ok();
         assert!(check_path(&path).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn lists_profiles() {
+        let dir = std::env::temp_dir().join(format!("gui-profiles-test-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("folder.conf")).ok();
+        for name in ["work.conf", "client.conf", "client_key", "known_hosts", "my home.conf", ".conf"] {
+            std::fs::write(dir.join(name), "").ok();
+        }
+        let root = dir.to_string_lossy().into_owned();
+        let found = list_profiles(&root).await;
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(
+            found,
+            Ok(vec![format!("{root}/client.conf"), format!("{root}/work.conf")])
+        );
+        assert!(list_profiles(&root).await.is_err());
     }
 
     #[test]
