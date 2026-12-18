@@ -260,12 +260,13 @@ Contributions are welcome. If you have a suggestion that would make this better,
 5. Push to the Branch (`git push origin feature/AmazingFeature`)
 6. Open a Pull Request
 
-Before you open a pull request, check that the tests, the build and clippy pass:
+Before you open a pull request, check that the formatting, the tests, the build and clippy pass:
 
 ```sh
 npm test
 npm run build
 cd src-tauri
+cargo fmt --check
 cargo test
 cargo clippy --all-targets -- -D warnings
 ```

@@ -60,7 +60,7 @@ npm ci
 npm run tauri dev                              # run against the real vpnctl
 VPNCTL=/path/to/fake npm run tauri dev         # another vpnctl (debug builds only)
 npm test && npm run build
-(cd src-tauri && cargo test && cargo clippy --all-targets -- -D warnings)
+(cd src-tauri && cargo fmt --check && cargo test && cargo clippy --all-targets -- -D warnings)
 npm run tauri build -- --bundles deb,appimage
 ```
 
