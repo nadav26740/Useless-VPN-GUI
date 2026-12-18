@@ -48,7 +48,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
     let running_for_menu = Arc::clone(&running);
     let icon = TrayIconBuilder::with_id("main")
         .icon(Image::from_bytes(ICON_OFF)?)
-        .tooltip("useless-vpn: not connected")
+        .tooltip("useless-vpn: disconnected")
         .menu(&menu)
         .on_menu_event(move |app, event| on_menu(app, &event, &running_for_menu))
         .build(app)?;
@@ -131,21 +131,19 @@ pub fn show(app: &AppHandle, report: &Report) {
     let Some(parts) = app.try_state::<TrayParts>() else {
         return;
     };
-    let state = report.status.as_ref().map(|status| status.state.as_str());
-    let (icon, tooltip) = match state {
-        Some("RUNNING") => (ICON_ON, "connected"),
-        Some("RECONNECTING") => (ICON_BUSY, "reconnecting"),
-        Some(_) => (ICON_BUSY, "connecting"),
-        None if needs_attention(report) => (ICON_ALERT, "failed"),
-        None if report.is_up() => (ICON_BUSY, "connecting"),
-        None => (ICON_OFF, "not connected"),
+    let (icon, tooltip) = match &report.status {
+        Some(status) if status.state == "RUNNING" => match &status.transport {
+            Some(transport) => (ICON_ON, format!("connected ({})", transport.to_uppercase())),
+            None => (ICON_ON, "connected".to_owned()),
+        },
+        Some(status) if status.state == "RECONNECTING" => (ICON_BUSY, "reconnecting".to_owned()),
+        Some(_) => (ICON_BUSY, "connecting".to_owned()),
+        None if needs_attention(report) => (ICON_ALERT, "needs your attention".to_owned()),
+        None if report.up => (ICON_BUSY, "connecting".to_owned()),
+        None => (ICON_OFF, "disconnected".to_owned()),
     };
-    *parts.running.lock().unwrap_or_else(PoisonError::into_inner) = report.is_up();
-    let toggle_text = if report.is_up() {
-        "Disconnect"
-    } else {
-        "Connect"
-    };
+    *parts.running.lock().unwrap_or_else(PoisonError::into_inner) = report.up;
+    let toggle_text = if report.up { "Disconnect" } else { "Connect" };
     let result = Image::from_bytes(icon)
         .and_then(|image| parts.icon.set_icon(Some(image)))
         .and_then(|()| {
@@ -167,7 +165,7 @@ pub fn show(app: &AppHandle, report: &Report) {
 /// # Returns
 /// `true` unless the client simply isn't running.
 fn needs_attention(report: &Report) -> bool {
-    report.failed()
+    report.failed
         || report
             .error
             .as_ref()

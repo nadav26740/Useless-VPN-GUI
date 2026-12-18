@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errorText, isUp, runFailed, type Reconnect, type Report, type Server, type Startup, type Status } from "./api";
+import { api, errorText, refusal, type Exit, type Reconnect, type Report, type Server, type Startup, type Status } from "./api";
 import { Icon, type IconName } from "./icons";
 import { QUICK_ROWS, SettingRow, useSettings } from "./SettingsTab";
+import { circle, duration, failures, otherFailure, profiles as profileWords, status as words, traffic } from "./strings";
 
 type Tone = "off" | "ok" | "busy" | "alert";
 
@@ -13,23 +14,8 @@ interface Look {
 }
 
 const TONE_ICON: Record<Tone, IconName> = { off: "shield", ok: "shieldCheck", busy: "retry", alert: "shieldAlert" };
-/** Until core change CC1 the control socket is root-only, so vpnctl, and with it the fingerprint
- * question, can't reach the client. */
-const NO_SOCKET_ACCESS =
-  "Can't reach its control socket, so a question about the server's key can't show. Set control_socket_group = vpnusers under [paths] in client.conf and join that group (needs the CC1 client), or for now run: sudo chmod 666 /run/vpnclient/control.sock";
-
 /** Bit-rate samples kept for the sparkline (one per status report, about a minute). */
 const HISTORY = 30;
-
-/** Advice for the failure messages the client prints (core `supervisor.cpp`, SRD 04 §5). */
-const HINTS: [RegExp, string][] = [
-  [/HOST KEY CHANGED/, "The server's key is different from the saved one. Ask your admin, then import a new bundle."],
-  [/AUTH_FAILED/, "The server refused this computer's key. Ask your admin for a new bundle."],
-  [/REVOKED/, "Your access was revoked. Ask your admin."],
-  [/fingerprint rejected/, "You rejected the server's fingerprint."],
-  [/client\.conf|\.conf line/, "Fix the config file (Settings › Config file), or import a bundle."],
-  [/root|CAP_NET_ADMIN/, "The client must run as root."],
-];
 
 /**
  * Goal: pick the words and colour for the current report (SRD 04 §5).
@@ -40,42 +26,45 @@ const HINTS: [RegExp, string][] = [
  * Failure cases: none.
  */
 export function describe(report: Report | null, runningSince: number | null, reconnect: Reconnect | null = null): Look {
-  if (!report) return { tone: "off", title: "Checking…", line: "" };
+  if (!report) return { tone: "off", title: circle.checking, line: "" };
   const status = report.status;
+  const noAccess = report.error?.kind === "no_access";
   if (status?.state === "RUNNING") {
-    const via = status.transport ? `over ${status.transport.toUpperCase()}` : "";
-    const since = runningSince ? `for ${minutes(Date.now() - runningSince)}` : "";
-    return { tone: "ok", title: "Connected", line: [via, since, status.tun_ip].filter(Boolean).join(" · ") };
+    const via = status.transport ? circle.over(status.transport) : "";
+    const since = runningSince ? circle.forTime(minutes(Date.now() - runningSince)) : "";
+    return { tone: "ok", title: circle.connected, line: [via, since, status.tun_ip].filter(Boolean).join(" · ") };
   }
   if (status?.state === "RECONNECTING") {
-    const next = reconnect ? `Next try in ${Math.ceil(reconnect.delayMs / 1000)} s · ${reconnect.reason}` : "The connection dropped.";
-    return { tone: "busy", title: "Reconnecting…", line: next };
+    const next = reconnect ? circle.nextTry(Math.ceil(reconnect.delayMs / 1000), reconnect.reason) : circle.dropped;
+    return { tone: "busy", title: circle.reconnecting, line: next };
   }
-  if (status) return { tone: "busy", title: "Connecting…", line: status.state.toLowerCase().replace("_", " ") };
-  if (report.child.running && report.error?.kind === "no_access") {
-    return { tone: "busy", title: "Connecting…", line: NO_SOCKET_ACCESS };
+  if (status) return { tone: "busy", title: circle.connecting, line: circle.stage(status.state) };
+  if (report.child.running) {
+    return { tone: "busy", title: circle.connecting, line: noAccess ? circle.noSocketAccess : circle.starting };
   }
-  if (report.child.running) return { tone: "busy", title: "Connecting…", line: "Starting vpn-client" };
   if (report.child.other_pid !== null) {
-    const unreadable = report.error?.kind === "no_access" ? ` ${NO_SOCKET_ACCESS}` : "";
-    return { tone: "busy", title: "Connecting…", line: `vpn-client is running (process ${report.child.other_pid}), started outside this window.${unreadable}` };
+    const line = circle.elsewhere(report.child.other_pid);
+    return { tone: "busy", title: circle.connecting, line: noAccess ? `${line} ${circle.noSocketAccess}` : line };
   }
-  if (runFailed(report)) return { tone: "alert", title: "Failed", line: "The last run stopped with an error." };
+  if (report.failed) return { tone: "alert", title: circle.failed, line: circle.lastRunFailed };
   if (report.error && report.error.kind !== "not_running") {
-    return { tone: "alert", title: "Failed", line: errorText(report.error) };
+    return { tone: "alert", title: circle.failed, line: errorText(report.error) };
   }
   const cancelled = report.child.last_exit?.cancelled;
-  return { tone: "off", title: "Not connected", line: cancelled ? "Connect was cancelled." : "Your traffic goes out directly." };
+  return { tone: "off", title: circle.disconnected, line: cancelled ? circle.cancelled : circle.direct };
 }
 
 /**
- * Goal: advice for a failure message.
- * Receives: reason — the client's last message, or null.
- * Returns: one sentence of advice.
- * Failure cases: none; unknown messages point to the log.
+ * Goal: the failure box's words for a run that stopped with an error (SRD 04 §5, REQ-023).
+ * Receives: exit — how the last run ended.
+ * Returns: a title, the advice, and the client's own message when the advice isn't that message.
+ * Failure cases: none; an unknown message is shown verbatim under "Stopped with an error".
  */
-export function hintFor(reason: string | null): string {
-  return HINTS.find(([pattern]) => reason && pattern.test(reason))?.[1] ?? "Open the log for the details.";
+export function explain(exit: Exit): { title: string; text: string; detail: string | null } {
+  const { reason, code } = exit;
+  const known = reason ? failures.find(({ pattern }) => pattern.test(reason)) : undefined;
+  if (known) return { title: known.title, text: known.text, detail: reason };
+  return { title: otherFailure.title, text: reason ?? otherFailure.exit(code), detail: null };
 }
 
 /**
@@ -86,7 +75,7 @@ export function hintFor(reason: string | null): string {
  */
 function minutes(ms: number): string {
   const total = Math.floor(ms / 60_000);
-  return total < 60 ? `${total} min` : `${Math.floor(total / 60)} h ${total % 60} min`;
+  return duration(Math.floor(total / 60), total % 60);
 }
 
 /**
@@ -140,9 +129,9 @@ export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog,
   const [problem, setProblem] = useState("");
   const look = describe(report, runningSince, reconnect);
   const status = report?.status ?? null;
-  const up = !!report && isUp(report);
+  const up = report?.up ?? false;
   const exit = report?.child.last_exit ?? null;
-  const failed = !!report && runFailed(report);
+  const failure = report?.failed && exit ? explain(exit) : null;
   const [saved, setSaved] = useState<Server | null>(null);
   const [server, setServer] = useState<Server | null>(null);
 
@@ -174,8 +163,7 @@ export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog,
         if (changed) setSaved(server);
       }
     } catch (error) {
-      const text = errorText(error);
-      if (text !== "cancelled") setProblem(text);
+      if (refusal(error) !== "cancelled") setProblem(errorText(error));
     } finally {
       setBusy(false);
     }
@@ -185,7 +173,7 @@ export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog,
     <section className="page">
       <div className="server-row">
         <div className="field">
-          <span className="muted small">{status ? "Server" : "Profile"}</span>
+          <span className="muted small">{status ? words.server : words.profile}</span>
           <span className="mono">{status?.server ?? startup.config}</span>
         </div>
         <ProfileMenu current={startup.config} locked={up} onPick={(config) => onStartup({ ...startup, config })} />
@@ -198,23 +186,20 @@ export function StatusTab({ report, runningSince, reconnect, startup, onOpenLog,
         </div>
         <p className="muted line">{look.line}</p>
         <button className={up ? "button" : "button go"} onClick={toggle} disabled={busy || !report}>
-          {busy ? "Please wait…" : up ? "Disconnect" : "Connect"}
+          {busy ? words.wait : up ? words.disconnect : words.connect}
         </button>
-        {!up && (
-          <span className="muted small">
-            Starts vpn-client; asks for the admin password{changed ? " (twice: first to save the server)" : ""}
-          </span>
-        )}
+        {!up && <span className="muted small">{words.connectNote(changed)}</span>}
         {problem && <p className="problem" role="alert">{problem}</p>}
       </div>
 
       {!up && server && <ServerFields server={server} onChange={setServer} />}
 
-      {failed && exit && (
-        <div className="alert-box">
-          <strong>Last run stopped: {exit.reason ?? `exit code ${exit.code ?? "none (killed)"}`}</strong>
-          <span>{hintFor(exit.reason)}</span>
-          <button className="link" onClick={onOpenLog}>Open the log</button>
+      {failure && (
+        <div className="alert-box" role="alert">
+          <strong>{failure.title}</strong>
+          <span>{failure.text}</span>
+          {failure.detail && <span className="mono small">{failure.detail}</span>}
+          <button className="link" onClick={onOpenLog}>{words.openLog}</button>
         </div>
       )}
 
@@ -271,14 +256,14 @@ function ProfileMenu({ current, locked, onPick }: { current: string; locked: boo
   return (
     <div className="profile-menu-wrap" ref={wrap}
       onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button className="icon-button" aria-label="Profiles" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
+      <button className="icon-button" aria-label={profileWords.button} aria-haspopup="menu" aria-expanded={open} onClick={toggle}>
         <Icon name="profiles" size={20} />
       </button>
       {open && (
         <div className="profile-menu" role="menu">
           {problem && <p className="problem small">{problem}</p>}
-          {!problem && !profiles && <p className="muted small">Loading…</p>}
-          {!problem && profiles?.length === 0 && <p className="muted small">No .conf files in /etc/vpnclient</p>}
+          {!problem && !profiles && <p className="muted small">{profileWords.loading}</p>}
+          {!problem && profiles?.length === 0 && <p className="muted small">{profileWords.none}</p>}
           {profiles?.map((path) => (
             <button key={path} role="menuitemradio" aria-checked={path === current} disabled={locked}
               className={path === current ? "profile-item current" : "profile-item"} onClick={() => pick(path)}>
@@ -286,7 +271,7 @@ function ProfileMenu({ current, locked, onPick }: { current: string; locked: boo
               {path === current && <Icon name="check" size={16} />}
             </button>
           ))}
-          {locked && <p className="muted small">In use; disconnect to change the profile</p>}
+          {locked && <p className="muted small">{profileWords.locked}</p>}
         </div>
       )}
     </div>
@@ -314,14 +299,14 @@ function Traffic({ status }: { status: Status }) {
   return (
     <div className="card">
       <div className="card-head">
-        <span>Traffic</span>
-        <span className="mono">{current ? `rx ${formatRate(current[0])} · tx ${formatRate(current[1])}` : "…"}</span>
+        <span>{traffic.title}</span>
+        <span className="mono">{current ? traffic.rates(formatRate(current[0]), formatRate(current[1])) : traffic.waiting}</span>
       </div>
       <Sparkline history={history} />
       <dl className="numbers">
-        <div><dt>IPv6</dt><dd className="mono">{status.tun_ip6 ?? "none"}</dd></div>
-        <div><dt>Dropped</dt><dd>{status.dropped}</dd></div>
-        <div><dt>Reconnects</dt><dd>{status.reconnects}</dd></div>
+        <div><dt>{traffic.ipv6}</dt><dd className="mono">{status.tun_ip6 ?? traffic.none}</dd></div>
+        <div><dt>{traffic.dropped}</dt><dd>{status.dropped}</dd></div>
+        <div><dt>{traffic.reconnects}</dt><dd>{status.reconnects}</dd></div>
       </dl>
     </div>
   );
@@ -343,7 +328,7 @@ function Sparkline({ history }: { history: [number, number][] }) {
       .join(" ");
   return (
     <svg className="sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img"
-      aria-label="Traffic over the last minute">
+      aria-label={traffic.chart}>
       {history.length > 1 && <polyline className="rx" points={points(0)} />}
       {history.length > 1 && <polyline className="tx" points={points(1)} />}
     </svg>
@@ -384,9 +369,9 @@ function ServerFields({ server, onChange }: { server: Server; onChange: (server:
   );
   return (
     <div className="server-fields">
-      {field("ip", "Server IP", true)}
-      {field("tcp_port", "TCP port")}
-      {field("udp_port", "UDP port")}
+      {field("ip", words.serverIp, true)}
+      {field("tcp_port", words.tcpPort)}
+      {field("udp_port", words.udpPort)}
     </div>
   );
 }

@@ -1,19 +1,25 @@
-//! Runs the `vpnctl` CLI and reads its output (SRD `03` §3). The GUI talks to the client only
-//! through this file, `systemctl` and `pkexec`.
+//! Runs the CLI programs the GUI uses, `vpnctl` and `pkexec`, never through a shell ([NFR-007]),
+//! and reads vpnctl's output (SRD `03` §3). The GUI talks to the client only through them.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::time::Duration;
 
 use serde::Serialize;
+use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 
 /// Where the core installs vpnctl.
 const VPNCTL: &str = "/usr/local/bin/vpnctl";
 /// Debug builds may point at another vpnctl with this variable, for testing.
 const VPNCTL_ENV: &str = "VPNCTL";
-/// Timeout of every call except turning UDP on.
+pub const PKEXEC: &str = "/usr/bin/pkexec";
+/// pkexec's exit codes when the user dismissed the password dialog ([REQ-037]).
+pub const PKEXEC_CANCELLED: [i32; 2] = [126, 127];
+/// The refusal text for a dismissed password dialog; the window looks for it.
+pub const CANCELLED: &str = "cancelled";
+/// Timeout of every vpnctl call except turning UDP on.
 const TIMEOUT: Duration = Duration::from_secs(5);
 /// `set tunnel.udp_enabled` replies only after the UDP switch, which can take this long.
 const UDP_SWITCH_TIMEOUT: Duration = Duration::from_secs(30);
@@ -68,66 +74,145 @@ pub fn program() -> PathBuf {
 /// Runs `vpnctl` with arguments and returns its stdout.
 ///
 /// # Arguments
-/// * `args` - The arguments, passed as an argument vector, never through a shell ([NFR-007]).
+/// * `args` - The arguments.
 ///
 /// # Returns
-/// The stdout of a run that exited with 0.
+/// The stdout of a run that exited with 0, trimmed.
 ///
 /// # Errors
 /// A [`VpnctlError`] from the exit code and stderr, or [`VpnctlError::Broken`] when vpnctl
-/// can't start or takes longer than its timeout (5 s, 30 s for turning UDP on).
+/// can't start, is killed or takes longer than its timeout (5 s, 30 s for turning UDP on).
 pub async fn run(args: &[&str]) -> Result<String, VpnctlError> {
     let timeout = if args.starts_with(&["set", "tunnel.udp_enabled"]) {
         UDP_SWITCH_TIMEOUT
     } else {
         TIMEOUT
     };
-    let child = Command::new(program())
-        .args(args)
-        .stdin(Stdio::null())
-        .kill_on_drop(true)
-        .output();
-    let output = tokio::time::timeout(timeout, child)
-        .await
-        .map_err(|_| VpnctlError::Broken("vpnctl timed out".to_owned()))?
-        .map_err(|error| VpnctlError::Broken(format!("can't run vpnctl: {error}")))?;
-    classify(
-        output.status.code(),
-        String::from_utf8_lossy(&output.stdout).into_owned(),
-        &String::from_utf8_lossy(&output.stderr),
-    )
+    match run_program(&program(), args, None, timeout).await {
+        Ok(stdout) => Ok(stdout),
+        Err(ProgramError::Exit(code, message)) => Err(classify(code, message)),
+        Err(ProgramError::Other(message)) => Err(VpnctlError::Broken(message)),
+    }
 }
 
-/// Turns a finished run into its stdout or the reason it failed.
+/// Runs `pkexec` with arguments: the admin password dialog, then the program as root.
 ///
 /// # Arguments
-/// * `code` - The exit code, `None` when killed by a signal.
-/// * `stdout`, `stderr` - What it printed.
+/// * `args` - The program to run as root and its arguments.
+/// * `input` - Text for the program's stdin, or `None`.
+/// * `timeout` - How long to wait, including the password dialog.
 ///
 /// # Returns
-/// The stdout for exit code 0.
+/// The program's stdout, trimmed, when it exits with 0.
 ///
 /// # Errors
-/// [`VpnctlError::Refused`] for exit 1; [`VpnctlError::NoAccess`] or
-/// [`VpnctlError::NotRunning`] for exit 2 with a socket error; [`VpnctlError::Broken`] otherwise.
-fn classify(code: Option<i32>, stdout: String, stderr: &str) -> Result<String, VpnctlError> {
+/// [`VpnctlError::Refused`] with [`CANCELLED`] when the password dialog was dismissed, or with
+/// the program's first stderr line.
+pub async fn pkexec(
+    args: &[&str],
+    input: Option<&str>,
+    timeout: Duration,
+) -> Result<String, VpnctlError> {
+    match run_program(Path::new(PKEXEC), args, input, timeout).await {
+        Ok(stdout) => Ok(stdout),
+        Err(ProgramError::Exit(code, _)) if PKEXEC_CANCELLED.contains(&code) => {
+            Err(VpnctlError::Refused(CANCELLED.to_owned()))
+        }
+        Err(ProgramError::Exit(code, message)) if message.is_empty() => Err(VpnctlError::Refused(
+            format!("{} exited with code {code}", args[0]),
+        )),
+        Err(ProgramError::Exit(_, message) | ProgramError::Other(message)) => {
+            Err(VpnctlError::Refused(message))
+        }
+    }
+}
+
+/// How a program failed.
+#[derive(Debug)]
+enum ProgramError {
+    /// It exited with this code and its first stderr line.
+    Exit(i32, String),
+    /// It couldn't start, was killed or timed out.
+    Other(String),
+}
+
+/// Runs a program with arguments, never through a shell ([NFR-007]).
+///
+/// # Arguments
+/// * `program` - Absolute path of the program.
+/// * `args` - Its arguments.
+/// * `input` - Text for its stdin, or `None` for no stdin.
+/// * `timeout` - How long to wait.
+///
+/// # Returns
+/// Its stdout, trimmed, when it exits with 0.
+///
+/// # Errors
+/// [`ProgramError::Exit`] with the code and the first stderr line (without a `vpnctl: `
+/// prefix), or [`ProgramError::Other`].
+async fn run_program(
+    program: &Path,
+    args: &[&str],
+    input: Option<&str>,
+    timeout: Duration,
+) -> Result<String, ProgramError> {
+    let name = program.display();
+    let run = async {
+        let mut child = Command::new(program)
+            .args(args)
+            .stdin(if input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()?;
+        let stdin = child.stdin.take();
+        let write = async move {
+            if let (Some(text), Some(mut stdin)) = (input, stdin) {
+                stdin.write_all(text.as_bytes()).await?;
+            }
+            Ok::<(), std::io::Error>(())
+        };
+        let (written, output) = tokio::join!(write, child.wait_with_output());
+        written.and(output)
+    };
+    let output = tokio::time::timeout(timeout, run)
+        .await
+        .map_err(|_| ProgramError::Other(format!("{name} timed out")))?
+        .map_err(|error| ProgramError::Other(format!("can't run {name}: {error}")))?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
     let message = stderr.lines().next().unwrap_or_default().trim();
     let message = message.strip_prefix(STDERR_PREFIX).unwrap_or(message);
+    match output.status.code() {
+        Some(0) => Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned()),
+        Some(code) => Err(ProgramError::Exit(code, message.to_owned())),
+        None => Err(ProgramError::Other(format!("{name} was killed"))),
+    }
+}
+
+/// Turns a vpnctl exit code other than 0 into the reason it failed.
+///
+/// # Arguments
+/// * `code` - The exit code.
+/// * `message` - Its first stderr line, without the `vpnctl: ` prefix.
+///
+/// # Returns
+/// [`VpnctlError::Refused`] for exit 1; [`VpnctlError::NoAccess`] or
+/// [`VpnctlError::NotRunning`] for exit 2 with a socket error; [`VpnctlError::Broken`] otherwise.
+fn classify(code: i32, message: String) -> VpnctlError {
     match code {
-        Some(0) => Ok(stdout),
-        Some(EXIT_REFUSED) => Err(VpnctlError::Refused(message.to_owned())),
-        Some(EXIT_UNREACHABLE) if message.ends_with("Permission denied") => {
-            Err(VpnctlError::NoAccess)
-        }
-        Some(EXIT_UNREACHABLE)
+        EXIT_REFUSED => VpnctlError::Refused(message),
+        EXIT_UNREACHABLE if message.ends_with("Permission denied") => VpnctlError::NoAccess,
+        EXIT_UNREACHABLE
             if message.ends_with("No such file or directory")
                 || message.ends_with("Connection refused") =>
         {
-            Err(VpnctlError::NotRunning)
+            VpnctlError::NotRunning
         }
-        _ => Err(VpnctlError::Broken(format!(
-            "exit code {code:?}: {message}"
-        ))),
+        _ => VpnctlError::Broken(format!("exit code {code}: {message}")),
     }
 }
 
@@ -219,36 +304,38 @@ mod tests {
 
     #[test]
     fn exit_codes() {
-        assert_eq!(classify(Some(0), "x\n".into(), ""), Ok("x\n".into()));
         assert_eq!(
-            classify(Some(1), String::new(), "vpnctl: invalid out of range\n"),
-            Err(VpnctlError::Refused("invalid out of range".into()))
+            classify(1, "invalid out of range".into()),
+            VpnctlError::Refused("invalid out of range".into())
         );
-        let socket = "vpnctl: can't connect to /run/vpnclient/control.sock: ";
+        let socket = "can't connect to /run/vpnclient/control.sock: ";
         assert_eq!(
-            classify(
-                Some(2),
-                String::new(),
-                &format!("{socket}Permission denied")
-            ),
-            Err(VpnctlError::NoAccess)
+            classify(2, format!("{socket}Permission denied")),
+            VpnctlError::NoAccess
         );
         assert_eq!(
-            classify(
-                Some(2),
-                String::new(),
-                &format!("{socket}No such file or directory")
-            ),
-            Err(VpnctlError::NotRunning)
+            classify(2, format!("{socket}No such file or directory")),
+            VpnctlError::NotRunning
         );
         assert!(matches!(
-            classify(Some(2), String::new(), "usage:"),
-            Err(VpnctlError::Broken(_))
+            classify(2, "usage:".into()),
+            VpnctlError::Broken(_)
         ));
-        assert!(matches!(
-            classify(None, String::new(), ""),
-            Err(VpnctlError::Broken(_))
-        ));
+        assert!(matches!(classify(3, String::new()), VpnctlError::Broken(_)));
+    }
+
+    #[tokio::test]
+    async fn runs_a_program_with_input() {
+        let cat = Path::new("/bin/cat");
+        let second = Duration::from_secs(1);
+        let echoed = run_program(cat, &[], Some(" hello\n"), second).await;
+        assert_eq!(echoed.ok().as_deref(), Some("hello"));
+        let failed = run_program(cat, &["/no/such/file"], None, second).await;
+        assert!(
+            matches!(failed, Err(ProgramError::Exit(1, message)) if message.contains("/no/such/file"))
+        );
+        let missing = run_program(Path::new("/no/such/program"), &[], None, second).await;
+        assert!(matches!(missing, Err(ProgramError::Other(_))));
     }
 
     #[test]

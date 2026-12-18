@@ -3,15 +3,11 @@
 //! it needs root, so it goes through `pkexec tee`.
 
 use std::net::Ipv4Addr;
-use std::process::Stdio;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tokio::io::AsyncWriteExt;
-use tokio::process::Command;
 
-use crate::commands::{PKEXEC, PKEXEC_CANCELLED};
-use crate::vpnctl::VpnctlError;
+use crate::vpnctl::{self, VpnctlError};
 
 /// The config file when the Settings tab names no other (`vpn-client -c`).
 pub const DEFAULT_CONF: &str = "/etc/vpnclient/client.conf";
@@ -164,33 +160,11 @@ pub async fn write_server(path: &str, server: &Server) -> Result<(), VpnctlError
 /// Nothing once tee exited with 0.
 ///
 /// # Errors
-/// [`VpnctlError::Refused`] with `cancelled`, tee's exit code, or the I/O error.
+/// [`VpnctlError::Refused`] with [`crate::vpnctl::CANCELLED`], or with tee's or pkexec's message.
 async fn write_as_root(path: &str, content: &str) -> Result<(), VpnctlError> {
-    let mut child = Command::new(PKEXEC)
-        .args([TEE, path])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|error| refused(&format!("can't run {PKEXEC}: {error}")))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        stdin
-            .write_all(content.as_bytes())
-            .await
-            .map_err(|error| refused(&format!("can't write the config: {error}")))?;
-    }
-    let status = tokio::time::timeout(WRITE_TIMEOUT, child.wait())
+    vpnctl::pkexec(&[TEE, path], Some(content), WRITE_TIMEOUT)
         .await
-        .map_err(|_| refused("writing the config timed out"))?
-        .map_err(|error| refused(&format!("can't write the config: {error}")))?;
-    match status.code() {
-        Some(0) => Ok(()),
-        Some(code) if PKEXEC_CANCELLED.contains(&code) => Err(refused("cancelled")),
-        code => Err(refused(&format!(
-            "can't write the config (exit code {code:?})"
-        ))),
-    }
+        .map(drop)
 }
 
 /// Reads the `[server]` values from config text.

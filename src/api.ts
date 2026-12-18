@@ -5,6 +5,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { errors } from "./strings";
 
 export interface Status {
   state: string;
@@ -40,6 +41,10 @@ export interface Report {
   error: VpnctlError | null;
   /** The vpn-client child this GUI started (src-tauri/src/client.rs). */
   child: { running: boolean; last_exit: Exit | null; other_pid: number | null };
+  /** A client is up or starting, so Disconnect is the right action (backend Report::new). */
+  up: boolean;
+  /** Nothing runs and the last run ended in an error. */
+  failed: boolean;
 }
 
 /** The `[server]` section of client.conf, as text so the fields can hold what the user types. */
@@ -70,7 +75,7 @@ export interface Fingerprint {
 /**
  * Goal: turn any rejected command into readable text.
  * Receives: error — what `invoke` rejected with, normally a VpnctlError.
- * Returns: a message for the user.
+ * Returns: a message for the user; backend messages start with a capital letter.
  * Failure cases: none.
  */
 export function errorText(error: unknown): string {
@@ -78,14 +83,25 @@ export function errorText(error: unknown): string {
     const known = error as VpnctlError;
     switch (known.kind) {
       case "not_running":
-        return "The VPN client is not running.";
+        return errors.notRunning;
       case "no_access":
-        return "No permission. Add yourself to group vpnusers, then log in again.";
+        return errors.noAccess;
       default:
-        return known.message;
+        return known.message.charAt(0).toUpperCase() + known.message.slice(1);
     }
   }
   return String(error);
+}
+
+/**
+ * Goal: the backend's own refusal text, unchanged, for checks such as "cancelled".
+ * Receives: error — what `invoke` rejected with.
+ * Returns: the refusal message, or "" for any other error.
+ * Failure cases: none.
+ */
+export function refusal(error: unknown): string {
+  const known = error as VpnctlError | null;
+  return typeof known === "object" && known?.kind === "refused" ? known.message : "";
 }
 
 /**
@@ -110,27 +126,6 @@ export function parseFingerprint(line: string): Fingerprint | null {
 export function parseReconnect(line: string): Reconnect | null {
   const match = /^reconnect (\d+) (.+)$/.exec(line.trim());
   return match?.[1] && match[2] ? { delayMs: Number(match[1]), reason: match[2] } : null;
-}
-
-/**
- * Goal: say whether Disconnect is the right action (same rule as the backend's Report::is_up).
- * Receives: report — the latest report.
- * Returns: true when the client answers, this GUI's child runs, or another vpn-client runs.
- * Failure cases: none.
- */
-export function isUp(report: Report): boolean {
-  return !!report.status || report.child.running || report.child.other_pid !== null;
-}
-
-/**
- * Goal: say whether the last run failed and nothing runs now (same rule as Report::failed).
- * Receives: report — the latest report.
- * Returns: true when the child exited with an error and no client answers.
- * Failure cases: none.
- */
-export function runFailed(report: Report): boolean {
-  const exit = report.child.last_exit;
-  return !isUp(report) && !!exit && !exit.cancelled && exit.code !== 0;
 }
 
 export const api = {

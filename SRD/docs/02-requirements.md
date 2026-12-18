@@ -72,7 +72,7 @@ As a user, I want to stop the VPN, so that my traffic goes out directly again.
 **Happy Path**
 1. The user selects Disconnect.
 2. The backend runs `vpnctl disconnect` ([REQ-006]). The client cleans up and exits with code 0, and the unit becomes inactive.
-3. The GUI shows `Not connected` ([REQ-008]).
+3. The GUI shows `Disconnected` ([REQ-008]).
 
 **Exception Path E1: socket unreachable.** vpnctl exits with code 2 while the unit is active. The backend SHALL stop the unit over D-Bus. See [REQ-007].
 **Exception Path E2: stop takes too long.** The unit is still active 15 s after the request. The GUI SHALL say so and offer to stop it over D-Bus. See [REQ-009].

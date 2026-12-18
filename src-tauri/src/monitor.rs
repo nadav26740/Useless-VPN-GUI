@@ -11,7 +11,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
 use tokio::sync::{watch, Notify};
 
-use crate::client::{ChildState, Client};
+use crate::client::{ChildState, Client, Exit};
 use crate::tray;
 use crate::vpnctl::{self, Status, VpnctlError};
 
@@ -24,7 +24,8 @@ const POLL_INTERVAL: Duration = Duration::from_secs(2);
 /// Wait before `vpnctl watch` is started again after it ended.
 const WATCH_RETRY: Duration = Duration::from_secs(2);
 
-/// What the window and the tray show.
+/// What the window and the tray show. `up` and `failed` are worked out here only, so the window
+/// and the tray never disagree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Report {
     /// The client's status, while it runs.
@@ -33,29 +34,36 @@ pub struct Report {
     pub error: Option<VpnctlError>,
     /// The child this GUI started, and how its last run ended.
     pub child: ChildState,
+    /// A client is up or starting: it answers, this GUI's child runs, or another `vpn-client`
+    /// process runs. Disconnect is then the right action.
+    pub up: bool,
+    /// Nothing runs and the last run ended in an error.
+    pub failed: bool,
 }
 
 impl Report {
-    /// Says whether a client is up or starting: it answers, this GUI's child runs, or another
-    /// `vpn-client` process runs.
+    /// Builds a report and works out `up` and `failed`.
+    ///
+    /// # Arguments
+    /// * `result` - The status, or why there is none.
+    /// * `child` - The state of this GUI's child.
     ///
     /// # Returns
-    /// `true` when Disconnect is the right action.
-    pub fn is_up(&self) -> bool {
-        self.status.is_some() || self.child.running || self.child.other_pid.is_some()
-    }
-
-    /// Says whether the last run failed and nothing runs now.
-    ///
-    /// # Returns
-    /// `true` when the child exited with an error and no client answers.
-    pub fn failed(&self) -> bool {
-        !self.is_up()
-            && self
-                .child
-                .last_exit
-                .as_ref()
-                .is_some_and(crate::client::Exit::failed)
+    /// The report.
+    fn new(result: Result<Status, VpnctlError>, child: ChildState) -> Self {
+        let (status, error) = match result {
+            Ok(status) => (Some(status), None),
+            Err(error) => (None, Some(error)),
+        };
+        let up = status.is_some() || child.running || child.other_pid.is_some();
+        let failed = !up && child.last_exit.as_ref().is_some_and(Exit::failed);
+        Self {
+            status,
+            error,
+            child,
+            up,
+            failed,
+        }
     }
 }
 
@@ -99,22 +107,10 @@ async fn status_loop(app: AppHandle, refresh: Arc<Notify>, running: watch::Sende
 /// # Returns
 /// The report.
 async fn read_report(child: ChildState) -> Report {
-    let result = match vpnctl::run(&["status"]).await {
-        Ok(stdout) => vpnctl::parse_status(&stdout),
-        Err(error) => Err(error),
-    };
-    match result {
-        Ok(status) => Report {
-            status: Some(status),
-            error: None,
-            child,
-        },
-        Err(error) => Report {
-            status: None,
-            error: Some(error),
-            child,
-        },
-    }
+    let result = vpnctl::run(&["status"])
+        .await
+        .and_then(|stdout| vpnctl::parse_status(&stdout));
+    Report::new(result, child)
 }
 
 /// While a client runs, keeps one `vpnctl watch` child and sends each line to the window.
@@ -162,5 +158,40 @@ async fn follow_events(app: &AppHandle, refresh: &Notify) {
             eprintln!("can't send an event to the window: {error}");
         }
         refresh.notify_one();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn up_and_failed() {
+        let exit = |code| Exit {
+            code: Some(code),
+            cancelled: false,
+            reason: None,
+        };
+        let child = |running, last_exit, other_pid| ChildState {
+            running,
+            last_exit,
+            other_pid,
+        };
+        let idle = Report::new(Err(VpnctlError::NotRunning), child(false, None, None));
+        assert!(!idle.up && !idle.failed);
+        let starting = Report::new(Err(VpnctlError::NoAccess), child(true, None, None));
+        assert!(starting.up && !starting.failed);
+        let elsewhere = Report::new(Err(VpnctlError::NoAccess), child(false, None, Some(7)));
+        assert!(elsewhere.up);
+        let failed = Report::new(
+            Err(VpnctlError::NotRunning),
+            child(false, Some(exit(1)), None),
+        );
+        assert!(!failed.up && failed.failed);
+        let clean = Report::new(
+            Err(VpnctlError::NotRunning),
+            child(false, Some(exit(0)), None),
+        );
+        assert!(!clean.failed);
     }
 }

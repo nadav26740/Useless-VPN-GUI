@@ -3,7 +3,6 @@
 
 /// The app commands. Keep in step with `generate_handler!` in `src/main.rs`.
 const COMMANDS: &[&str] = &[
-    "status",
     "connect",
     "disconnect",
     "answer_fingerprint",

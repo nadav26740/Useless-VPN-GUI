@@ -23,7 +23,7 @@ Mockups: https://claude.ai/artifact/6sjSAB5pBFk1gLXv8oPiRs (artboards A1 and A2)
 
 | GUI state | Icon | Tooltip |
 |---|---|---|
-| `OFF` | grey outlined shield | useless-vpn: not connected |
+| `OFF` | grey outlined shield | useless-vpn: disconnected |
 | `STARTING`, `STARTUP`, `CONNECTING`, `NETWORK_SETUP`, `TERMINATING` | grey shield with dots | useless-vpn: connecting |
 | `RUNNING` | green filled shield with tick | useless-vpn: connected (UDP) |
 | `RECONNECTING` | amber shield with arrow | useless-vpn: reconnecting |
@@ -54,24 +54,25 @@ While the client isn't running, values come from `client.conf` (readable by ever
 
 | GUI state | Ring | Title | Line under it |
 |---|---|---|---|
-| `OFF` | grey | Not connected | Your traffic goes out directly. |
-| `STARTING`…`NETWORK_SETUP` | grey, spinning dots | Connecting | Starting the client / Logging in / Setting up the network |
+| `OFF` | grey | Disconnected | Your traffic goes out directly. |
+| `STARTING`…`NETWORK_SETUP` | grey, spinning dots | Connecting… | Starting the client (`STARTING`, `STARTUP`, or no answer yet) / Logging in (`CONNECTING`) / Setting up the network (`NETWORK_SETUP`) / Stopping the client (`TERMINATING`) |
 | `RUNNING` | green | Connected | over UDP · for 42 min · 10.8.0.2/24 |
-| `RECONNECTING` | amber, dashed | Reconnecting | Next try in 8 s · attempt 4 · reason. When the kill switch is on: "Nothing leaves this computer until the tunnel is back." |
+| `RECONNECTING` | amber, dashed | Reconnecting… | Next try in 8 s · attempt 4 · reason. When the kill switch is on: "Nothing leaves this computer until the tunnel is back." |
 | `FINGERPRINT` | blue | Check this server | Fingerprint card, "They match" and "Reject" |
-| `FAILED` | red | Stopped | The explanation below, plus Connect again |
+| `FAILED` | red | Failed | The explanation below, plus Connect again |
 
-Failure explanations ([REQ-023]):
+Failure explanations ([REQ-023]), in the red box under the button: the title in bold, the text, then for a known message the client's own line in small mono type, and a link to the Log tab. The words are in `src/strings.ts` (`failures`, `otherFailure`).
 
 | Client message | Title | Text |
 |---|---|---|
-| `HOST KEY CHANGED` | The server's key changed | The server's key is different from the saved one. This is what an attack looks like. Ask your admin; if the key really changed, import a new bundle. |
+| `HOST KEY CHANGED` | The server's key changed | The server's key is different from the saved one. This can mean an attack. Ask your admin; if the key really changed, import a new bundle. |
 | `AUTH_FAILED` | Login refused | The server doesn't know your key. Ask your admin to add you, or import a new bundle. |
-| `REVOKED` | Access removed | The admin removed your access. |
-| fingerprint rejected | Server rejected | You rejected the server's fingerprint. |
+| `REVOKED` | Access removed | The admin removed your access. Ask your admin if this is a mistake. |
+| fingerprint rejected | Server rejected | You rejected the server's fingerprint. Press Connect to see it again. |
+| config file error (`client.conf`, `.conf line`) | Config file problem | Fix the config file (Settings › Config file), or import a bundle. |
 | network setup failure | Couldn't set up the network | The client couldn't create tun0 or change routes. See the log. |
-| privilege failure | Missing permissions | vpn-client must run as root. Check the service unit. |
-| anything else | Stopped with an error | The client's last error line, verbatim. |
+| privilege failure | Missing permissions | The client needs root. Press Connect again and enter the admin password. |
+| anything else | Stopped with an error | The client's last error line, verbatim; without one, "The client exited with code N." or "The client was killed." |
 
 ## 6. Design tokens
 
@@ -91,4 +92,4 @@ Type: Inter for UI, Space Grotesk for the state title, JetBrains Mono for addres
 
 ## 7. Copy rules
 
-Plain words, no jargon on the Status tab ("Fast path (UDP)", not `udp_enabled`). Config keys appear only as secondary text in Settings. All strings live in `src/strings.ts`.
+Plain words, no jargon on the Status tab ("Fast path (UDP)", not `udp_enabled`). Config keys appear only as secondary text in Settings. All the window's strings live in `src/strings.ts`; the tray's are in `src-tauri/src/tray.rs`.

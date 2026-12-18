@@ -64,7 +64,7 @@
 
 Useless VPN GUI connects and disconnects the Useless VPN client, shows whether the tunnel is up, and lets you change its settings without a terminal. It has no VPN logic of its own. It starts `vpn-client` through `pkexec` and talks to it only through the `vpnctl` command-line tool.
 
-* **One button.** Connect starts the client and asks for the admin password. The circle shows Connecting…, Connected, Reconnecting…, Failed or Not connected.
+* **One button.** Connect starts the client and asks for the admin password. The circle shows Connecting…, Connected, Reconnecting…, Failed or Disconnected.
 * **Startup errors in plain words.** The window keeps the client's output in the Log tab, and when the start fails it shows the reason with a hint.
 * **Server check.** The first time you connect to a server, the window shows its key fingerprint, and you accept it only if it matches the one your admin sent.
 * **Settings.** You can change the kill switch, UDP fast path, DNS, rekey interval and log level while connected. Before connecting you can set the startup options (`-v` and `-c`) and the server's IP and ports.
@@ -90,9 +90,9 @@ Useless VPN GUI connects and disconnects the Useless VPN client, shows whether t
 
 <div align="center">
 
-| Not connected | Connected | New server | Settings |
+| Disconnected | Connected | New server | Settings |
 |---|---|---|---|
-| <img src="docs/screenshots/off.png" alt="Not connected, with the server fields under Connect" width="200" /> | <img src="docs/screenshots/connected.png" alt="Connected over UDP, with traffic and quick switches" width="200" /> | <img src="docs/screenshots/fingerprint.png" alt="The fingerprint question for a new server" width="200" /> | <img src="docs/screenshots/settings.png" alt="Settings while connected; the startup options are locked" width="200" /> |
+| <img src="docs/screenshots/off.png" alt="Disconnected, with the server fields under Connect" width="200" /> | <img src="docs/screenshots/connected.png" alt="Connected over UDP, with traffic and quick switches" width="200" /> | <img src="docs/screenshots/fingerprint.png" alt="The fingerprint question for a new server" width="200" /> | <img src="docs/screenshots/settings.png" alt="Settings while connected; the startup options are locked" width="200" /> |
 
 </div>
 

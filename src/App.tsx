@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { DEFAULT_CONFIG, isUp, parseFingerprint, parseReconnect, subscribe, type Fingerprint, type Reconnect, type Report, type Startup } from "./api";
+import { DEFAULT_CONFIG, parseFingerprint, parseReconnect, subscribe, type Fingerprint, type Reconnect, type Report, type Startup } from "./api";
 import { Icon, type IconName } from "./icons";
 import { StatusTab } from "./StatusTab";
 import { SettingsTab } from "./SettingsTab";
 import { LogTab } from "./LogTab";
 import { ImportTab } from "./ImportTab";
 import { FingerprintPrompt } from "./FingerprintPrompt";
+import { tabs } from "./strings";
 
 type Tab = "status" | "settings" | "log" | "import";
 
@@ -13,11 +14,11 @@ type Tab = "status" | "settings" | "log" | "import";
 const DEBUG_LOGGING_KEY = "useless-vpn.debug_logging";
 const CONFIG_KEY = "useless-vpn.config";
 
-const TABS: { id: Tab; label: string; icon: IconName }[] = [
-  { id: "status", label: "Status", icon: "shield" },
-  { id: "settings", label: "Settings", icon: "sliders" },
-  { id: "log", label: "Log", icon: "log" },
-  { id: "import", label: "Import", icon: "download" },
+const TABS: { id: Tab; icon: IconName }[] = [
+  { id: "status", icon: "shield" },
+  { id: "settings", icon: "sliders" },
+  { id: "log", icon: "log" },
+  { id: "import", icon: "download" },
 ];
 
 /**
@@ -74,7 +75,7 @@ export function App() {
           <StatusTab report={report} runningSince={runningSince.current} reconnect={reconnect} startup={startup}
             onOpenLog={() => setTab("log")} onStartup={changeStartup} />
         )}
-        {!question && tab === "settings" && <SettingsTab running={!!report?.status} clientUp={!!report && isUp(report)} startup={startup} onStartup={changeStartup} />}
+        {!question && tab === "settings" && <SettingsTab running={!!report?.status} clientUp={report?.up ?? false} startup={startup} onStartup={changeStartup} />}
         {!question && tab === "log" && <LogTab />}
         {!question && tab === "import" && <ImportTab />}
       </main>
@@ -87,7 +88,7 @@ export function App() {
             onClick={() => setTab(item.id)}
           >
             <Icon name={item.icon} />
-            {item.label}
+            {tabs[item.id]}
           </button>
         ))}
       </nav>

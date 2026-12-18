@@ -19,14 +19,15 @@ One crate (G21), kept small on purpose (G23).
 
 | File | Does |
 |---|---|
-| `src-tauri/src/vpnctl.rs` | Runs vpnctl (5 s timeout, 30 s for `set tunnel.udp_enabled`), maps exit codes to `VpnctlError`, parses `status` and `get` (§3). Unit tests |
+| `src-tauri/src/vpnctl.rs` | Runs the CLI programs: vpnctl (5 s timeout, 30 s for `set tunnel.udp_enabled`), mapping exit codes to `VpnctlError`, and `pkexec`, mapping a dismissed password dialog to `refused: cancelled`. Parses `status` and `get` (§3). Unit tests |
 | `src-tauri/src/client.rs` | Starts `pkexec vpn-client`, keeps its output (1000 lines), records how it exited and why (the text after `stopped: `, or its last line). Finds any other running `vpn-client` in `/proc`, so Connect never starts a second one. Unit tests |
 | `src-tauri/src/conf.rs` | Reads the `[server]` section of `client.conf`; writes changed values through `pkexec tee` (G24); lists the profiles (G3). Unit tests |
 | `src-tauri/src/commands.rs` | The commands of §5. Each runs one CLI program, with arguments as a vector, never a shell. Checks setting keys against the lists of `04` §4 |
-| `src-tauri/src/monitor.rs` | Polls `vpnctl status` every 2 s or when woken, emits `status`; keeps one `vpnctl watch` child while the client runs and emits each line |
+| `src-tauri/src/monitor.rs` | Polls `vpnctl status` every 2 s or when woken, works out `up` and `failed` once for the window and the tray, emits `status`; keeps one `vpnctl watch` child while the client runs and emits each line |
 | `src-tauri/src/tray.rs` | Tray icon, tooltip and menu (Open, Connect/Disconnect, Quit; Quit disconnects the GUI's child first) |
 | `src-tauri/src/main.rs` | Wires it up; closing the window hides it |
 | `src/api.ts` | TS types, `invoke` and `listen` wrappers, small parsers |
+| `src/strings.ts` | Every word the window shows (`04` §7) |
 | `src/App.tsx` | Tabs, latest report, the fingerprint question |
 | `src/StatusTab.tsx`, `SettingsTab.tsx`, `LogTab.tsx`, `ImportTab.tsx`, `FingerprintPrompt.tsx` | The screens |
 | `src/icons.tsx` | The line icons of the mockup |
@@ -69,11 +70,11 @@ There is no GUI state machine (G23). The circle shows the latest report:
 | `status.state = RUNNING` | Connected; under it transport, time, address | on |
 | `status.state = RECONNECTING` | Reconnecting…; under it the next try and reason from the last `reconnect` line | busy |
 | any other `status.state`, or no status while the GUI's child runs | Connecting… | busy |
-| no status, child exited with code ≠ 0 (not a dismissed password dialog) | Failed; a box gives the reason and advice, and links to the Log tab | alert |
-| no status, `no_access`, while the GUI's child runs | Connecting…, with the `chmod` hint until CC1 | busy |
+| no status, child exited with code ≠ 0 (not a dismissed password dialog) | Failed; a box gives a title and advice for the client's message (`04` §5), the message itself, and a link to the Log tab | alert |
+| no status, `no_access`, while the GUI's child runs | Connecting…, with the hint to join group `vpnusers` | busy |
 | no status, another `vpn-client` process runs | Connecting…, naming its process; Disconnect stops it | busy |
 | no status, `no_access` or `broken` | Failed, with the reason | alert |
-| no status, `not_running` | Not connected | off |
+| no status, `not_running` | Disconnected | off |
 
 A `fingerprint <ip> SHA256:<b64>` line from `vpnctl watch` opens the fingerprint question and raises the window. It closes when answered, when vpnctl answers `no_pending_fingerprint`, or when the client leaves `CONNECTING`.
 
@@ -83,7 +84,6 @@ Only these are exposed (capability file, [NFR-009]). Errors are `{ kind: "refuse
 
 | Command | Arguments | Runs | Returns |
 |---|---|---|---|
-| `status` | – | `vpnctl status` | `Status` |
 | `connect` | `server` or `null`, `debugLogging`, `config` | `pkexec tee /etc/vpnclient/client.conf` when the server fields changed, then `pkexec vpn-client -c <config> [-v]` (returns once spawned; `<config>` from Settings, default `/etc/vpnclient/client.conf`) | – |
 | `read_server` | `config` | reads the chosen config file | `{ ip, tcp_port, udp_port }` |
 | `list_profiles` | – | lists `/etc/vpnclient` (names only, no file is opened) | the `*.conf` paths, sorted (G3) |
@@ -97,6 +97,6 @@ Only these are exposed (capability file, [NFR-009]). Errors are `{ kind: "refuse
 
 | Event | Payload | When |
 |---|---|---|
-| `status` | `{ status, error, child: { running, last_exit: { code, cancelled, reason }, other_pid } }` | Every poll |
+| `status` | `{ status, error, child: { running, last_exit: { code, cancelled, reason }, other_pid }, up, failed }` | Every poll |
 | `vpn_event` | the line | Every `vpnctl watch` line |
 | `log_line` | the line | Every line the child prints |
